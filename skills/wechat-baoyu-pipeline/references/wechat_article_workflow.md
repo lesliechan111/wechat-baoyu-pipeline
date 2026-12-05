@@ -23,9 +23,9 @@
 - 保留：所有事实、不确定限定词、作者真实观点、`【待核实：…】`、代码块、行内代码、表格、URL、Markdown 标题层级。
 - 标点规范：中文全角标点，英文品牌大小写准确（OpenAI、GitHub、API、token），英文与中文括号间不加空格。
 
-### 三、图片与零杂讯红线
-- **封面 (`cover.jpg`, `2.35:1`)**：优先使用官方高清原图裁切；无合适原图时调用 `baoyu-cover-image` + 火山引擎豆包 `Doubao-Seedream-5.0-pro`（`3008x1280`）生成写实科技杂志风封面，主体居中适配微信 1:1 分享裁切，画面零文字、零水印。
-- **正文配图 (`images/`, 2–4 张)**：至少 1–2 张官方真实干净截图优先（裁掉导航、边框、弹窗与广告）；缺口用 `baoyu-article-illustrator` + 豆包 `Doubao-Seedream-5.0-pro` 补齐；**绝不用 AI 人物图**。
+### 三、可配置配图与零杂讯红线
+- **按 `~/.baoyu-skills/wechat-baoyu-pipeline/EXTEND.md` 动态执行**：默认模型 `doubao-seedream-5-0-flash-260915`（`normal` 1K 微信适配省钱档），可随时切换 `5-0-lite` / `5-0-pro-260628` / `4-5-251128` / `ep-*`，并自由选择 `budget-editorial` / `official-only` / `hybrid-ai` / `full-ai` / `ask` 五种配图模式与 `max_ai_images_per_article` 张数上限。
+- **正文结构/对比/数据图**：默认走 `scripts/render_card.ts` 本地免费渲染 2x 编辑风浅色信息图，避免花钱用 AI 画抽象发光块。
 - **零杂讯红线**：图内、图下及正文一律不写来源/图源、不写“以上数据来自 XX”、不写免责声明、不写脚注、不写小字说明；Markdown 图片仅写纯净 `![](images/xxx.jpg)`，文末不加参考链接/引用链接区块。
 
 ### 四、排版与草稿箱推送

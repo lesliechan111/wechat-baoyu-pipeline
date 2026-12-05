@@ -2,7 +2,7 @@
 
 一套轻量、零 Docker、跨 Agent 通用的**微信公众号 AI 内容生产流水线技能集（Agent Skills）**。
 
-将高质量公众号的写作红线、三处选题查重、两处人工硬停点、31 条深度去 AI 味、官方图优先 + **火山引擎豆包 `Doubao-Seedream-5.0-pro`** 补位生图、`afterwork-ai` 微信排版，以及 **本地 Chrome 免 API 推草稿箱**，整合成一套开箱即用的标准化技能包。
+将高质量公众号的写作红线、三处选题查重、两处人工硬停点、31 条深度去 AI 味、**可配置生图模型与配图策略**（默认火山引擎豆包 `doubao-seedream-5-0-flash-260915` + 免费本地编辑风信息图）、`afterwork-ai` 微信排版，以及 **双模式自动推草稿箱**，整合成一套开箱即用的标准化技能包。
 
 > 遵循开放 Agent Skills 目录结构：不绑定特定平台或模型，可用于 **Antigravity、Claude Code、Codex、Cursor、OpenClaw**，以及接入 **DeepSeek、Muse** 等任意模型的本地 Agent。
 
@@ -16,7 +16,7 @@
   - **本地 Chrome 浏览器模式（免密钥兜底）**：把 `~/.baoyu-skills/baoyu-post-to-wechat/EXTEND.md` 改为 `default_publish_method: browser` 即可免 API 密钥、免 IP 白名单推送。
 - **严谨写作与去 AI 味规范**：内置 `SOP.md`、`wechat_article_workflow.md` 与 31 条 `humanizer_rules.md`，严守事实红线（查不到标 `【待核实：…】`）与零杂讯红线（无图源小字、无文末引用链接）。
 - **两处真实硬停点**：大纲产出后停、终稿与封面产出后停，杜绝“假装暂停”。
-- **豆包 5.0 Pro 原生适配**：内置补丁支持火山方舟预置模型 ID（`doubao-seedream-5-0-pro-260628`）与自定义推理接入点（`ep-*`），自动将 `--ar 2.35:1` 映射为 `3008x1280` 合法像素尺寸并裁切转存为 `cover.jpg`。
+- **可配置生图模型与配图规则（兼顾省钱与高级感）**：通过 `~/.baoyu-skills/wechat-baoyu-pipeline/EXTEND.md` 自由选择生图模型（默认 `doubao-seedream-5-0-flash-260915`，支持 `5-0-lite` / `5-0-pro-260628` / `4-5-251128` / `ep-*`）、分辨率档位（`normal` 1K 微信省钱档 vs `2k`）与配图策略（`budget-editorial` / `official-only` / `hybrid-ai` / `full-ai` / `ask`），内置零成本本地 Chrome 编辑风信息图渲染器 `render_card.ts` 与 429 指数退避限流保护。
 - **开箱可验证**：内置三处去重脚本、豆包单元测试、以及 `wechat-article.ts --dry-run` 预检开关（演练不创建测试草稿）。
 
 ---
@@ -56,11 +56,11 @@ wechat-baoyu-pipeline/
     │   ├── SKILL.md
     │   ├── references/                          # SOP.md / humanizer_rules.md / wechat_article_workflow.md
     │   ├── themes/afterwork-ai.css              # 微信排版样式主题
-    │   └── scripts/                             # check_dedup.py / finalize_images.py / render_baoyu_wechat.ts
-    ├── baoyu-post-to-wechat/                    # 排版引擎 + 本地 Chrome 免 API 推草稿箱（含 --dry-run 增强）
+    │   └── scripts/                             # check_dedup.py / render_card.ts / finalize_images.py / render_baoyu_wechat.ts
+    ├── baoyu-post-to-wechat/                    # 排版引擎 + 官方 API / 本地 Chrome 双模式推草稿箱
     ├── baoyu-cover-image/                       # 2.35:1 封面生成规范
     ├── baoyu-article-illustrator/               # 正文配图补位规范
-    └── baoyu-image-gen/                         # 生图执行器（已适配豆包 Doubao-Seedream-5.0-pro）
+    └── baoyu-image-gen/                         # 生图执行器（适配豆包 5.0 Flash/Lite/Pro + 429 退避）
 ```
 
 ---
@@ -95,9 +95,9 @@ cd wechat-baoyu-pipeline
 1. 打开 `~/.baoyu-skills/.env` 填入对应配置：
 
 ```dotenv
-# 豆包 5.0 Pro 生图（火山方舟）
+# 豆包生图（火山方舟，默认极速高性价比 5.0 Flash）
 ARK_API_KEY=你的火山方舟_API_KEY
-SEEDREAM_IMAGE_MODEL=doubao-seedream-5-0-pro-260628   # 若使用自定义接入点则填 ep-xxxxxxxx
+SEEDREAM_IMAGE_MODEL=doubao-seedream-5-0-flash-260915 # 可选 5-0-lite / 5-0-pro-260628 / 4-5-251128 / ep-xxxxxxxx
 SEEDREAM_BASE_URL=https://ark.cn-beijing.volces.com/api/v3
 
 # 微信公众号官方草稿箱接口（仅存草稿，需在公众号后台加本机出口 IP 白名单）
@@ -116,6 +116,20 @@ WECHAT_DEFAULT_AUTHOR=你的署名
 3. 如不想配微信 API 或遇到 IP 白名单限制，可把 `~/.baoyu-skills/baoyu-post-to-wechat/EXTEND.md` 改成 `default_publish_method: browser` 切到本地 Chrome 模式。
 
 > **安全提醒**：`~/.baoyu-skills/.env` 位于本机用户目录且权限为 `600`，绝不要提交到 GitHub。
+
+### 4. 自定义生图模型与配图策略（`~/.baoyu-skills/wechat-baoyu-pipeline/EXTEND.md`）
+
+无需改任何代码，直接编辑 `~/.baoyu-skills/wechat-baoyu-pipeline/EXTEND.md` 即可按需切换：
+
+| 配置项 | 默认值 | 可选值与说明 |
+| :--- | :--- | :--- |
+| `image_model` | `doubao-seedream-5-0-flash-260915` | `doubao-seedream-5-0-flash-260915`（极速省钱）/ `doubao-seedream-5-0-lite` / `doubao-seedream-5-0-pro-260628`（旗舰）/ `doubao-seedream-4-5-251128` / `ep-*` |
+| `image_quality` | `normal` | `normal`（1K 微信适配：`1600x680` / `1408x792`，更快更省）/ `2k`（`3008x1280` / `2560x1440`） |
+| `image_mode` | `budget-editorial` | `budget-editorial`（官方图 + 免费信息图 + AI 最多 1 张封面）/ `official-only`（¥0 全免 AI）/ `hybrid-ai` / `full-ai` / `ask`（每次现问） |
+| `body_diagram_strategy` | `local-card` | `local-card`（免费本地 `render_card.ts` 编辑风信息图）/ `ai-gen` / `official-screenshot-only` |
+| `max_ai_images_per_article` | `1` | 单篇 AI 生图张数硬上限（`0` = 彻底禁用 AI 生图） |
+| `ai_visual_style` | `editorial-photo` | `editorial-photo`（自然光杂志摄影）/ `minimal-flat` / `tech-dark` / `custom` |
+| `ban_cyber_neon_cliche` | `true` | 拉黑“黑底绿光/发光方块/抽象神经网络节点”等廉价 AI 模板词 |
 
 ---
 
@@ -154,13 +168,17 @@ npx -y bun test ~/.agents/skills/baoyu-image-gen/scripts/providers/seedream.test
 python3 ~/.agents/skills/wechat-baoyu-pipeline/scripts/check_dedup.py \
   --query "MiniMax M4" "你的候选选题"
 
-# 3. 豆包 Doubao-Seedream-5.0-pro 生成 2.35:1 封面并转存 cover.jpg
+# 3. 豆包生图（默认 doubao-seedream-5-0-flash-260915 + normal 省钱档，可随时 --model / --quality 覆盖）
 npx -y bun ~/.agents/skills/baoyu-image-gen/scripts/main.ts \
-  --provider seedream --ar 2.35:1 \
+  --provider seedream --model doubao-seedream-5-0-flash-260915 --quality normal --ar 2.35:1 \
   --promptfiles prompts/01-cover.md \
   --image cover_raw.png
 python3 ~/.agents/skills/wechat-baoyu-pipeline/scripts/finalize_images.py \
   cover --input cover_raw.png --output cover.jpg
+
+# 3.5. 零成本本地编辑风信息图渲染（¥0，支持 flow / compare / grid / metrics）
+npx -y bun ~/.agents/skills/wechat-baoyu-pipeline/scripts/render_card.ts \
+  --json prompts/02-flow.json --output images/02-flow.jpg
 
 # 4. 渲染 afterwork-ai 主题微信 HTML（自动无脚注、保留首节 H2）
 npx -y bun ~/.agents/skills/wechat-baoyu-pipeline/scripts/render_baoyu_wechat.ts \
@@ -186,7 +204,7 @@ npx -y bun ~/.agents/skills/baoyu-post-to-wechat/scripts/wechat-article.ts \
 
 ## 相比上游 `baoyu-skills` 的 4 项定制增强
 
-1. **豆包 `5.0-pro` 与 `2.35:1` 适配**（`baoyu-image-gen/scripts/providers/seedream.ts`）：支持 `doubao-seedream-5-0-pro-*` 与方舟 `ep-*` 接入点，并自动将 `--ar 2.35:1` 映射为 `3008x1280`（避免默认 `"2K"` 输出 1:1 方图）。
+1. **豆包全系型号、`normal/2k` 像素映射与 429 退避**（`baoyu-image-gen/scripts/providers/seedream.ts` + `main.ts`）：默认切换为高性价比 `doubao-seedream-5-0-flash-260915`，同时支持 `5-0-lite` / `5-0-pro-*` / `4-5-*` 与方舟 `ep-*` 接入点；自动按 `normal`（`1600x680` / `1408x792`）或 `2k`（`3008x1280` / `2560x1440`）映射画幅，内置串行限速与 429 指数退避重试。
 2. **`afterwork-ai` 主题与首节 `<h2>` 防误删**（`themes/afterwork-ai.css` + `md-to-wechat.ts` + `render_baoyu_wechat.ts`）：无 `#` 一级标题时不误删第一节 `<h2>`，并强制关闭文末外链引用与图注。
 3. **HTML 模式本地图片自动解析**（`wechat-article.ts`）：直接传入 `--html wechat_ready.html` 时也能自动解析相对路径 `<img src="images/...">` 并通过占位符上传。
 4. **API 默认封面目录兜底与双模式 `--dry-run` 预检**（`wechat-api.ts` + `wechat-article.ts`）：`wechat-api.ts` 支持自动查找文章目录 `cover.jpg`、`WECHAT_DEFAULT_COVER` 及 `~/.baoyu-skills/default-cover/` 下的默认封面图；双模式均支持 `--dry-run` 预检不建草稿。

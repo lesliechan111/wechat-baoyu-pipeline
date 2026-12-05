@@ -160,6 +160,20 @@ test("Seedream reference-image support is model-specific", () => {
 
   assert.doesNotThrow(() =>
     validateArgs(
+      "doubao-seedream-5-0-flash-260915",
+      makeArgs({ referenceImages: ["a.png"], aspectRatio: "2.35:1", quality: "normal" }),
+    ),
+  );
+  assert.equal(
+    resolveSeedreamSize("doubao-seedream-5-0-flash-260915", makeArgs({ aspectRatio: "2.35:1", quality: "normal" })),
+    "1600x680",
+  );
+  assert.equal(
+    resolveSeedreamSize("doubao-seedream-5-0-flash-260915", makeArgs({ aspectRatio: "16:9", quality: "normal" })),
+    "1408x792",
+  );
+  assert.doesNotThrow(() =>
+    validateArgs(
       "doubao-seedream-5-0-pro-260628",
       makeArgs({ referenceImages: ["a.png"], aspectRatio: "2.35:1" }),
     ),

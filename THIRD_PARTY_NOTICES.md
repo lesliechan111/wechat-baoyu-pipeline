@@ -37,7 +37,7 @@ SOFTWARE.
 
 ## Summary of Local Adaptations
 
-1. `skills/baoyu-image-gen/scripts/providers/seedream.ts`: Added support for Volcengine Ark `doubao-seedream-5-0-pro-*` and `ep-*` inference endpoints, plus automatic aspect-ratio to pixel dimension mapping (`2.35:1` -> `3008x1280`, `16:9` -> `2560x1440`, etc.).
+1. `skills/baoyu-image-gen/scripts/providers/seedream.ts` & `main.ts`: Defaulted to `doubao-seedream-5-0-flash-260915`, added support for Volcengine Ark `5-0-flash/lite/pro` and `ep-*` endpoints, added `normal` (1K WeChat-friendly) and `2k` aspect-ratio pixel mapping, plus serial throttling and 429 exponential backoff.
 2. `skills/baoyu-post-to-wechat/scripts/md-to-wechat.ts`: Added `afterwork-ai` theme handling and prevented stripping the first `<h2>` when a document intentionally omits `#` H1 headings.
 3. `skills/baoyu-post-to-wechat/scripts/wechat-article.ts`: Added relative `<img src>` path resolution in `--html` mode and a non-destructive `--dry-run` pre-flight check.
 4. `skills/baoyu-post-to-wechat/scripts/wechat-api.ts`: Added automatic cover resolution fallback (`--cover` -> frontmatter -> article `cover.{jpg,png}` -> `WECHAT_DEFAULT_COVER` -> `~/.baoyu-skills/default-cover/` -> first body image) and surfaced resolved cover details in `--dry-run`.

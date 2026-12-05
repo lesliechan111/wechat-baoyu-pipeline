@@ -46,7 +46,7 @@ type SeedreamImageResponse = {
 };
 
 export function getDefaultModel(): string {
-  return process.env.SEEDREAM_IMAGE_MODEL || "doubao-seedream-5-0-pro-260628";
+  return process.env.SEEDREAM_IMAGE_MODEL || "doubao-seedream-5-0-flash-260915";
 }
 
 function getApiKey(): string | null {
@@ -102,7 +102,7 @@ async function readImageAsDataUrl(filePath: string): Promise<string> {
   return `data:${getMimeType(filePath)};base64,${bytes.toString("base64")}`;
 }
 
-const SEEDREAM5_AR_SIZES: Record<string, string> = {
+const SEEDREAM5_AR_SIZES_2K: Record<string, string> = {
   "2.35:1": "3008x1280",
   "16:9": "2560x1440",
   "9:16": "1440x2560",
@@ -111,6 +111,18 @@ const SEEDREAM5_AR_SIZES: Record<string, string> = {
   "3:2": "2496x1664",
   "2:3": "1664x2496",
   "1:1": "2048x2048",
+};
+
+// WeChat-friendly 1K-class pixel sizes (all >= 921,600 px Ark minimum, faster & lower cost)
+const SEEDREAM5_AR_SIZES_NORMAL: Record<string, string> = {
+  "2.35:1": "1600x680",
+  "16:9": "1408x792",
+  "9:16": "792x1408",
+  "4:3": "1280x960",
+  "3:4": "960x1280",
+  "3:2": "1344x896",
+  "2:3": "896x1344",
+  "1:1": "1024x1024",
 };
 
 export function getModelFamily(model: string): SeedreamModelFamily {
@@ -159,10 +171,11 @@ export function getDefaultSeedreamSize(model: string, args: CliArgs): string {
 
   if (family === "seedream5") {
     const ar = args.aspectRatio?.trim();
-    if (ar && SEEDREAM5_AR_SIZES[ar]) {
-      return SEEDREAM5_AR_SIZES[ar]!;
+    const sizeMap = args.quality === "normal" ? SEEDREAM5_AR_SIZES_NORMAL : SEEDREAM5_AR_SIZES_2K;
+    if (ar && sizeMap[ar]) {
+      return sizeMap[ar]!;
     }
-    return "2K";
+    return args.quality === "normal" ? "1024x1024" : "2K";
   }
   if (family === "seedream45") return "2K";
   if (family === "seedream40") return args.quality === "normal" ? "1K" : "2K";

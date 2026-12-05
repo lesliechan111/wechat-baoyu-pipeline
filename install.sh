@@ -162,7 +162,7 @@ wechat-api.ts 推草稿箱时若文章目录未提供 cover.jpg，会自动取�
 COVER_EOF
   echo "  -> created $HOME/.baoyu-skills/default-cover/ (drop default.jpg here)"
 fi
-for skill_cfg in baoyu-post-to-wechat baoyu-image-gen baoyu-cover-image baoyu-article-illustrator; do
+for skill_cfg in wechat-baoyu-pipeline baoyu-post-to-wechat baoyu-image-gen baoyu-cover-image baoyu-article-illustrator; do
   mkdir -p "$HOME/.baoyu-skills/$skill_cfg"
   cfg_dst="$HOME/.baoyu-skills/$skill_cfg/EXTEND.md"
   if [[ ! -f "$cfg_dst" ]]; then
