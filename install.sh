@@ -20,7 +20,7 @@ usage() {
   cat <<'EOF'
 Usage: ./install.sh [options]
 
-Install my-gzh-skills into one or more local Agent skill directories.
+Install wechat-baoyu-pipeline into one or more local Agent skill directories.
 
 Options:
   --target <agents|claude|cursor|all>  Target skill root (default: agents -> ~/.agents/skills)

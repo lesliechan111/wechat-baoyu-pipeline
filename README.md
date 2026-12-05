@@ -1,4 +1,4 @@
-# my-gzh-skills
+# wechat-baoyu-pipeline
 
 一套轻量、零 Docker、跨 Agent 通用的**微信公众号 AI 内容生产流水线技能集（Agent Skills）**。
 
@@ -42,7 +42,7 @@ flowchart TD
 ## 仓库目录结构
 
 ```text
-my-gzh-skills/
+wechat-baoyu-pipeline/
 ├── README.md                                    # 本使用说明
 ├── install.sh                                   # 多 Agent 一键安装 / 软链接脚本
 ├── .env.example                                 # 火山方舟与工作区配置模板（不含密钥）
@@ -76,8 +76,8 @@ my-gzh-skills/
 ### 2. 一键安装
 
 ```bash
-git clone <你的仓库地址> my-gzh-skills
-cd my-gzh-skills
+git clone https://github.com/lesliechan111/wechat-baoyu-pipeline.git
+cd wechat-baoyu-pipeline
 
 # 默认安装到 ~/.agents/skills（Antigravity / Codex / OpenClaw 直接识别）
 ./install.sh --workspace ~/wechat-gzh-workspace
