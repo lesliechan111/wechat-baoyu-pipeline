@@ -62,7 +62,7 @@ const DEFAULT_PROVIDER_RATE_LIMITS: Record<Provider, ProviderRateLimit> = {
   zai: { concurrency: 3, startIntervalMs: 1100 },
   minimax: { concurrency: 3, startIntervalMs: 1100 },
   jimeng: { concurrency: 3, startIntervalMs: 1100 },
-  seedream: { concurrency: 3, startIntervalMs: 1100 },
+  seedream: { concurrency: 1, startIntervalMs: 3500 },
   azure: { concurrency: 3, startIntervalMs: 1100 },
   "codex-cli": { concurrency: 1, startIntervalMs: 2000 },
   agnes: { concurrency: 3, startIntervalMs: 1100 },
@@ -871,6 +871,11 @@ export function isRetryableGenerationError(error: unknown): boolean {
     "API error (402)",
     "API error (403)",
     "API error (404)",
+    "SetLimitExceeded",
+    "AccountOverdue",
+    "FreeQuota",
+    "QuotaExceeded",
+    "InsufficientBalance",
     "temporarily disabled",
     "supports saving exactly one image",
     "supports only",
@@ -1092,7 +1097,12 @@ async function generatePreparedTask(task: PreparedTask): Promise<TaskResult> {
       const message = error instanceof Error ? error.message : String(error);
       const canRetry = attempts < MAX_ATTEMPTS && isRetryableGenerationError(error);
       if (canRetry) {
-        console.error(`[${task.id}] Attempt ${attempts}/${MAX_ATTEMPTS} failed, retrying...`);
+        const isRateLimit = message.includes("(429)") || /rate.?limit|too many requests/i.test(message);
+        const backoffMs = isRateLimit ? 5000 * attempts : 1500 * attempts;
+        console.error(
+          `[${task.id}] Attempt ${attempts}/${MAX_ATTEMPTS} failed (${isRateLimit ? "429 rate-limit" : "transient"}), waiting ${(backoffMs / 1000).toFixed(1)}s before retrying...`
+        );
+        await sleep(backoffMs);
         continue;
       }
       return {

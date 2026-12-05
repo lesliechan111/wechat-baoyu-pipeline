@@ -11,5 +11,5 @@ preferred_palette: null
 language: zh
 default_output_dir: same-dir
 preferred_image_backend: baoyu-image-gen
-generation_batch_size: 4
+generation_batch_size: 1
 ---

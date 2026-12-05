@@ -321,6 +321,30 @@ export async function extractImageFromResponse(result: SeedreamImageResponse): P
   throw new Error("No image URL or base64 data in Seedream response");
 }
 
+const MAX_RATE_LIMIT_RETRIES = 4;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function parseRetryAfterMs(headerValue: string | null): number | null {
+  if (!headerValue) return null;
+  const trimmed = headerValue.trim();
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(Math.ceil(seconds * 1000), 60_000);
+  }
+  const dateMs = Date.parse(trimmed);
+  if (Number.isFinite(dateMs)) {
+    return Math.min(Math.max(0, dateMs - Date.now()), 60_000);
+  }
+  return null;
+}
+
+function isHardQuota429(errText: string): boolean {
+  return /SetLimitExceeded|AccountOverdue|FreeQuota|QuotaExceeded|InsufficientBalance/i.test(errText);
+}
+
 export async function generateImage(
   prompt: string,
   model: string,
@@ -340,24 +364,49 @@ export async function generateImage(
 
   console.error(`Calling Seedream API (${model}) with size: ${requestBody.size}`);
 
-  const response = await fetch(`${getBaseUrl()}/images/generations`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify(requestBody),
-  });
+  const baseDelayMs = Number(process.env.SEEDREAM_RETRY_BASE_MS ?? "4000");
+  const url = `${getBaseUrl()}/images/generations`;
 
-  if (!response.ok) {
+  for (let attempt = 0; attempt <= MAX_RATE_LIMIT_RETRIES; attempt++) {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(requestBody),
+    });
+
+    if (response.ok) {
+      const result = (await response.json()) as SeedreamImageResponse;
+      if (result.error) {
+        throw new Error(result.error.message || "Seedream API returned an error");
+      }
+      return extractImageFromResponse(result);
+    }
+
     const err = await response.text();
+    if (response.status === 429) {
+      if (isHardQuota429(err)) {
+        throw new Error(
+          `Seedream API error (429) [Quota/SetLimitExceeded]: ${err} ` +
+            "(提示：请在火山方舟控制台「开通管理 / 推理接入点」关闭安全体验模式、调高限额或检查账户余额)"
+        );
+      }
+      if (attempt < MAX_RATE_LIMIT_RETRIES) {
+        const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
+        const jitterMs = baseDelayMs > 0 ? Math.floor(Math.random() * Math.min(1000, baseDelayMs)) : 0;
+        const waitMs = retryAfterMs ?? (baseDelayMs * Math.pow(2, attempt) + jitterMs);
+        console.error(
+          `Seedream API rate limited (429), waiting ${(waitMs / 1000).toFixed(1)}s before retry ${attempt + 1}/${MAX_RATE_LIMIT_RETRIES}...`
+        );
+        if (waitMs > 0) await sleep(waitMs);
+        continue;
+      }
+    }
+
     throw new Error(`Seedream API error (${response.status}): ${err}`);
   }
 
-  const result = (await response.json()) as SeedreamImageResponse;
-  if (result.error) {
-    throw new Error(result.error.message || "Seedream API returned an error");
-  }
-
-  return extractImageFromResponse(result);
+  throw new Error("Seedream API error (429): Exhausted rate-limit retries");
 }

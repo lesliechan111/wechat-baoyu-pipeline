@@ -8,9 +8,9 @@ default_image_api_dialect: null
 default_model:
   seedream: "doubao-seedream-5-0-pro-260628"
 batch:
-  max_workers: 4
+  max_workers: 1
   provider_limits:
     seedream:
-      concurrency: 3
-      start_interval_ms: 1100
+      concurrency: 1
+      start_interval_ms: 3500
 ---

@@ -264,3 +264,62 @@ test("Seedream generateImage posts the documented response_format and downloads 
   assert.ok(!("output_format" in requestBody));
   assert.equal(calls[1]?.input, "https://example.com/generated-image");
 });
+
+test("Seedream generateImage retries transient 429 rate limits and succeeds", async (t) => {
+  useEnv(t, { ARK_API_KEY: "test-key", SEEDREAM_BASE_URL: null, SEEDREAM_RETRY_BASE_MS: "1" });
+
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  let postAttempts = 0;
+  globalThis.fetch = async (input) => {
+    if (String(input).includes("/images/generations")) {
+      postAttempts += 1;
+      if (postAttempts === 1) {
+        return new Response(JSON.stringify({ error: { code: "RateLimitExceeded", message: "Too many requests" } }), {
+          status: 429,
+          headers: { "Retry-After": "0" },
+        });
+      }
+      return Response.json({
+        model: "doubao-seedream-5-0-pro-260628",
+        data: [{ url: "https://example.com/ok.png", size: "3008x1280" }],
+      });
+    }
+    return new Response(Uint8Array.from([1, 2, 3]), { status: 200 });
+  };
+
+  const image = await generateImage(
+    "A realistic editorial desk",
+    "doubao-seedream-5-0-pro-260628",
+    makeArgs({ aspectRatio: "2.35:1" }),
+  );
+  assert.equal(postAttempts, 2);
+  assert.deepEqual([...image], [1, 2, 3]);
+});
+
+test("Seedream generateImage fails fast on hard quota SetLimitExceeded 429", async (t) => {
+  useEnv(t, { ARK_API_KEY: "test-key", SEEDREAM_BASE_URL: null, SEEDREAM_RETRY_BASE_MS: "1" });
+
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  let postAttempts = 0;
+  globalThis.fetch = async () => {
+    postAttempts += 1;
+    return new Response(
+      JSON.stringify({ error: { code: "SetLimitExceeded", message: "Safe experience mode limit reached" } }),
+      { status: 429 },
+    );
+  };
+
+  await assert.rejects(
+    () => generateImage("A realistic desk", "doubao-seedream-5-0-pro-260628", makeArgs()),
+    /SetLimitExceeded/,
+  );
+  assert.equal(postAttempts, 1);
+});
