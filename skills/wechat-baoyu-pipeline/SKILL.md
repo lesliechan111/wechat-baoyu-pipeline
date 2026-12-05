@@ -45,9 +45,9 @@ version: 1.0.0
    - 正文配图 `images/`（2–4 张）：官方真实干净截图优先（至少 1–2 张）；缺口部分才调 `baoyu-article-illustrator` + 豆包 `Doubao-Seedream-5.0-pro` 补齐；**绝不用 AI 人物图**；若需图上标字，仅事后叠加已核对的数字。
    - **零杂讯**：图内、图下及正文一律不写来源/图源/“以上数据来自 XX”/免责声明/脚注/小字说明；Markdown 仅写纯净 `![](images/xxx.jpg)`，文末不加参考链接/引用链接区块。
 5. **发布与安全红线**：
-   - 支持两种草稿箱推送方式（以 `~/.baoyu-skills/baoyu-post-to-wechat/EXTEND.md` 的 `default_publish_method` 为准）：
-     - **`api` 模式（推荐，快速且自动上传封面与全部正文图）**：调用 `wechat-api.ts` 走微信官方 `cgi-bin/draft/add`，读取 `~/.baoyu-skills/.env` 的 `WECHAT_APP_ID` / `WECHAT_APP_SECRET`（绝不向聊天输出或提交密钥），自动查找文章目录 `cover.jpg` 或 `~/.baoyu-skills/default-cover/` 默认封面图。
-     - **`browser` 模式（免密钥、免 IP 白名单）**：通过本地已登录 Chrome 粘贴正文与正文图并存草稿。
+   - 支持双模式自动推草稿箱（以 `~/.baoyu-skills/baoyu-post-to-wechat/EXTEND.md` 的 `default_publish_method` 为准）：
+     - **`api` 模式（默认、推荐）**：**允许且鼓励 Agent 直接调用 `wechat-api.ts` 脚本**走微信官方草稿箱接口（`cgi-bin/draft/add`）。脚本进程内部会自行读取 `~/.baoyu-skills/.env` 中的 `WECHAT_APP_ID` / `WECHAT_APP_SECRET` 并自动查找文章目录 `cover.jpg` 或 `~/.baoyu-skills/default-cover/` 默认封面图；Agent **无需也不得**用 `cat` / `read_file` 读取、打印或向 Git 提交 `.env` 中的明文密钥。
+     - **`browser` 模式（免密钥、免 IP 白名单兜底）**：通过本地已登录 Chrome 粘贴正文与正文图并存草稿。
    - **只存草稿、绝不自动发表、绝不动草稿箱里已有草稿**。
    - 推送成功后必须提醒用户：先手机预览排版，并在发表前勾选「AI 生成内容声明」。
 
