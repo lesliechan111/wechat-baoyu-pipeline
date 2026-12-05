@@ -154,7 +154,14 @@ done
 
 # Initialize ~/.baoyu-skills configs without overwriting existing user settings
 echo "[config] Checking ~/.baoyu-skills/ ..."
-mkdir -p "$HOME/.baoyu-skills"
+mkdir -p "$HOME/.baoyu-skills/default-cover"
+if [[ ! -f "$HOME/.baoyu-skills/default-cover/README.txt" ]]; then
+  cat > "$HOME/.baoyu-skills/default-cover/README.txt" <<'COVER_EOF'
+将你的默认封面图（推荐 2.35:1，如 default.jpg / default.png）放到本目录即可。
+wechat-api.ts 推草稿箱时若文章目录未提供 cover.jpg，会自动取本目录下的图片作为默认封面。
+COVER_EOF
+  echo "  -> created $HOME/.baoyu-skills/default-cover/ (drop default.jpg here)"
+fi
 for skill_cfg in baoyu-post-to-wechat baoyu-image-gen baoyu-cover-image baoyu-article-illustrator; do
   mkdir -p "$HOME/.baoyu-skills/$skill_cfg"
   cfg_dst="$HOME/.baoyu-skills/$skill_cfg/EXTEND.md"

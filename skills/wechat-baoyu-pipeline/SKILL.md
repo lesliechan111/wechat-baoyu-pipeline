@@ -26,8 +26,8 @@ version: 1.0.0
   - `{baseDir}/scripts/finalize_images.py`：基于 macOS `sips` 将官方原图或豆包 PNG 封面精准裁切/转换为 `2.35:1` 的 `cover.jpg` 并核验尺寸
   - `{baseDir}/scripts/render_baoyu_wechat.ts`：调用 `baoyu-post-to-wechat` 内置 `baoyu-md` 引擎，自动同步 `{baseDir}/themes/afterwork-ai.css` 并按 `--no-cite`、保留首个 `<h2>`、零图注规范输出 `wechat_ready.html`
 - **底座配置**：
-  - 火山引擎生图凭证：`~/.baoyu-skills/.env`（`ARK_API_KEY`、`SEEDREAM_IMAGE_MODEL=doubao-seedream-5-0-pro-260628`，兼容方舟自定义 `ep-*` 接入点）
-  - 微信发布配置：`~/.baoyu-skills/baoyu-post-to-wechat/EXTEND.md`（仅 `default_publish_method: browser`，**绝不配置微信 API / AppSecret**）
+  - 火山引擎生图与微信草稿配置：`~/.baoyu-skills/.env`（`ARK_API_KEY`、`SEEDREAM_IMAGE_MODEL`；若走官方 API 推草稿箱，在此配置 `WECHAT_APP_ID`、`WECHAT_APP_SECRET` 与默认封面目录 `WECHAT_DEFAULT_COVER=~/.baoyu-skills/default-cover`）
+  - 微信发布模式：`~/.baoyu-skills/baoyu-post-to-wechat/EXTEND.md`（支持 `default_publish_method: api` 官方草稿箱接口，或 `browser` 本地 Chrome 免密钥模式；**两种模式均只存草稿箱、绝不自动发表**）
 
 ---
 
@@ -45,8 +45,10 @@ version: 1.0.0
    - 正文配图 `images/`（2–4 张）：官方真实干净截图优先（至少 1–2 张）；缺口部分才调 `baoyu-article-illustrator` + 豆包 `Doubao-Seedream-5.0-pro` 补齐；**绝不用 AI 人物图**；若需图上标字，仅事后叠加已核对的数字。
    - **零杂讯**：图内、图下及正文一律不写来源/图源/“以上数据来自 XX”/免责声明/脚注/小字说明；Markdown 仅写纯净 `![](images/xxx.jpg)`，文末不加参考链接/引用链接区块。
 5. **发布与安全红线**：
-   - 只用本地已登录的 Chrome 通过 `baoyu-post-to-wechat` 的 `browser` 模式推草稿箱，**只存草稿、绝不自动发表、绝不动草稿箱里已有草稿**。
-   - **绝不创建、索要或读取微信 `AppID` / `AppSecret`**，绝不碰 `.env` 中的 `WECHAT_APP_SECRET`。
+   - 支持两种草稿箱推送方式（以 `~/.baoyu-skills/baoyu-post-to-wechat/EXTEND.md` 的 `default_publish_method` 为准）：
+     - **`api` 模式（推荐，快速且自动上传封面与全部正文图）**：调用 `wechat-api.ts` 走微信官方 `cgi-bin/draft/add`，读取 `~/.baoyu-skills/.env` 的 `WECHAT_APP_ID` / `WECHAT_APP_SECRET`（绝不向聊天输出或提交密钥），自动查找文章目录 `cover.jpg` 或 `~/.baoyu-skills/default-cover/` 默认封面图。
+     - **`browser` 模式（免密钥、免 IP 白名单）**：通过本地已登录 Chrome 粘贴正文与正文图并存草稿。
+   - **只存草稿、绝不自动发表、绝不动草稿箱里已有草稿**。
    - 推送成功后必须提醒用户：先手机预览排版，并在发表前勾选「AI 生成内容声明」。
 
 ---
@@ -126,22 +128,35 @@ version: 1.0.0
 2. 将当前文章写入 `$WORKSPACE/topic_history.json`（状态 `delivered`）。
 3. **⏸ 必停确认点 ②**：交付首选及 9 个备选标题、摘要、`clean.md`、`wechat_ready.html`、`cover.jpg`、`images/` 及待核实清单，**停住等待用户拍板最终标题、封面和是否推草稿箱**。
 
-### Step 8：本地 Chrome 浏览器推草稿箱（仅用户明确同意后执行）
+### Step 8：自动推送到公众号草稿箱（仅用户明确同意后执行）
 
-- **演练 / 推送前预检（绝不真建草稿）**：
+- **方式 A：微信官方草稿箱 API（`default_publish_method: api`，全自动传封面 + 正文图 + 摘要）**：
+  - 封面按优先级自动解析：`--cover` → frontmatter → 文章目录 `cover.jpg/png` → `WECHAT_DEFAULT_COVER` → `~/.baoyu-skills/default-cover/` 默认图片 → 正文首图。
+  - **演练 / 推送前预检（绝不真建草稿）**：
+    ```bash
+    npx -y bun "{baseDir}/../baoyu-post-to-wechat/scripts/wechat-api.ts" \
+      "$ARTICLE_DIR/wechat_ready.html" \
+      --title "<最终确认标题>" \
+      --summary "<最终确认摘要>" \
+      --dry-run
+    ```
+  - **用户明确同意后推草稿箱**（去掉 `--dry-run`，若文章目录已有 `cover.jpg` 或 `~/.baoyu-skills/default-cover/` 已放默认图则无需手传 `--cover`）：
+    ```bash
+    npx -y bun "{baseDir}/../baoyu-post-to-wechat/scripts/wechat-api.ts" \
+      "$ARTICLE_DIR/wechat_ready.html" \
+      --title "<最终确认标题>" \
+      --summary "<最终确认摘要>"
+    ```
+- **方式 B：本地 Chrome 浏览器模式（`default_publish_method: browser`，免密钥、免 IP 白名单）**：
   ```bash
+  # 预检
   npx -y bun "{baseDir}/../baoyu-post-to-wechat/scripts/wechat-article.ts" \
     --html "$ARTICLE_DIR/wechat_ready.html" \
     --title "<最终确认标题>" \
     --summary "<最终确认摘要>" \
     --cover "$ARTICLE_DIR/cover.jpg" \
     --dry-run
-  ```
-- **用户明确同意后推草稿箱**（去掉 `--dry-run`，调用本地已登录 Chrome 粘贴正文、逐一上传内嵌图片并仅保存草稿，绝不点击发表）：
-  ```bash
-  npx -y bun "{baseDir}/../baoyu-post-to-wechat/scripts/wechat-article.ts" \
-    --html "$ARTICLE_DIR/wechat_ready.html" \
-    --title "<最终确认标题>" \
-    --summary "<最终确认摘要>"
+
+  # 用户明确同意后去掉 --dry-run 执行
   ```
 - 完成后提醒用户：**手机端预览排版，发表前务必勾选「AI 生成内容声明」**。

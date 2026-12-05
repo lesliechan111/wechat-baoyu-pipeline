@@ -11,7 +11,9 @@
 ## 核心特性
 
 - **零重型基础设施**：无需 Docker / Dify / 数据库，只需本机 Node.js、Python 3 与 Google Chrome。
-- **个人未认证号友好**：全流程只用本地 Chrome 浏览器模式推草稿箱，**不配置、不触碰微信公众号 `AppID / AppSecret`**，彻底绕开 API 权限与 IP 白名单 `40164` 限制；**只存草稿、绝不自动发表**。
+- **双模式自动推草稿箱（只存草稿，绝不自动发表）**：
+  - **微信官方 API 模式（默认，推荐）**：只需在 `~/.baoyu-skills/.env` 填 `WECHAT_APP_ID` / `WECHAT_APP_SECRET`（加好本机 IP 白名单），并在 `~/.baoyu-skills/default-cover/` 放一张默认封面图（或文章目录自带 `cover.jpg`），即可全自动上传封面、正文图并调用 `cgi-bin/draft/add` 存入草稿箱。
+  - **本地 Chrome 浏览器模式（免密钥兜底）**：把 `~/.baoyu-skills/baoyu-post-to-wechat/EXTEND.md` 改为 `default_publish_method: browser` 即可免 API 密钥、免 IP 白名单推送。
 - **严谨写作与去 AI 味规范**：内置 `SOP.md`、`wechat_article_workflow.md` 与 31 条 `humanizer_rules.md`，严守事实红线（查不到标 `【待核实：…】`）与零杂讯红线（无图源小字、无文末引用链接）。
 - **两处真实硬停点**：大纲产出后停、终稿与封面产出后停，杜绝“假装暂停”。
 - **豆包 5.0 Pro 原生适配**：内置补丁支持火山方舟预置模型 ID（`doubao-seedream-5-0-pro-260628`）与自定义推理接入点（`ep-*`），自动将 `--ar 2.35:1` 映射为 `3008x1280` 合法像素尺寸并裁切转存为 `cover.jpg`。
@@ -86,20 +88,34 @@ cd my-gzh-skills
 > ./install.sh --target all --mode link --workspace ~/wechat-gzh-workspace
 > ```
 
-### 3. 填入火山引擎 API Key
+### 3. 填入配置（火山引擎生图 Key + 微信草稿箱 API）
 
-安装脚本会自动生成权限为 `600` 的 `~/.baoyu-skills/.env`，打开填入你的火山方舟 Key 与默认作者：
+安装脚本会自动生成权限为 `600` 的 `~/.baoyu-skills/.env` 与默认封面目录 `~/.baoyu-skills/default-cover/`：
+
+1. 打开 `~/.baoyu-skills/.env` 填入对应配置：
 
 ```dotenv
+# 豆包 5.0 Pro 生图（火山方舟）
 ARK_API_KEY=你的火山方舟_API_KEY
 SEEDREAM_IMAGE_MODEL=doubao-seedream-5-0-pro-260628   # 若使用自定义接入点则填 ep-xxxxxxxx
 SEEDREAM_BASE_URL=https://ark.cn-beijing.volces.com/api/v3
 
+# 微信公众号官方草稿箱接口（仅存草稿，需在公众号后台加本机出口 IP 白名单）
+WECHAT_APP_ID=你的公众号_AppID
+WECHAT_APP_SECRET=你的公众号_AppSecret
+WECHAT_DEFAULT_COVER=~/.baoyu-skills/default-cover
+
+# 工作区与默认作者
 WECHAT_PIPELINE_WORKSPACE=~/wechat-gzh-workspace
 WECHAT_DEFAULT_AUTHOR=你的署名
 ```
 
-> **安全提醒**：`~/.baoyu-skills/.env` 位于用户目录且权限为 `600`，绝不要提交到 GitHub；也不要在其中写入任何微信公众号 `AppSecret`。
+2. 把一张默认封面图（如 `default.jpg`，推荐 `2.35:1`）放进 `~/.baoyu-skills/default-cover/`：
+   - 推送时如果当前文章目录已有专属 `cover.jpg`，优先用文章专属封面；
+   - 如果没传 `--cover` 且文章目录没有封面图，自动用 `~/.baoyu-skills/default-cover/` 里的默认图片，无需每次指定。
+3. 如不想配微信 API 或遇到 IP 白名单限制，可把 `~/.baoyu-skills/baoyu-post-to-wechat/EXTEND.md` 改成 `default_publish_method: browser` 切到本地 Chrome 模式。
+
+> **安全提醒**：`~/.baoyu-skills/.env` 位于本机用户目录且权限为 `600`，绝不要提交到 GitHub。
 
 ---
 
@@ -150,7 +166,15 @@ python3 ~/.agents/skills/wechat-baoyu-pipeline/scripts/finalize_images.py \
 npx -y bun ~/.agents/skills/wechat-baoyu-pipeline/scripts/render_baoyu_wechat.ts \
   clean.md --title "文章标题" --summary "文章摘要" --output wechat_ready.html
 
-# 5. Chrome 环境体检与推草稿箱安全预检（绝不真建草稿）
+# 5. 微信官方 API 推草稿箱预检（自动识别 cover.jpg 或 ~/.baoyu-skills/default-cover/，绝不真建草稿）
+npx -y bun ~/.agents/skills/baoyu-post-to-wechat/scripts/wechat-api.ts \
+  wechat_ready.html --title "文章标题" --summary "文章摘要" --dry-run
+
+# 确认无误后去掉 --dry-run 真正推送到公众号草稿箱（只存草稿不群发）
+npx -y bun ~/.agents/skills/baoyu-post-to-wechat/scripts/wechat-api.ts \
+  wechat_ready.html --title "文章标题" --summary "文章摘要"
+
+# 6. （可选）本地 Chrome 浏览器模式环境体检与预检
 npx -y bun ~/.agents/skills/baoyu-post-to-wechat/scripts/check-permissions.ts
 npx -y bun ~/.agents/skills/baoyu-post-to-wechat/scripts/wechat-article.ts \
   --html wechat_ready.html --title "文章标题" --summary "文章摘要" --cover cover.jpg --dry-run
@@ -165,7 +189,7 @@ npx -y bun ~/.agents/skills/baoyu-post-to-wechat/scripts/wechat-article.ts \
 1. **豆包 `5.0-pro` 与 `2.35:1` 适配**（`baoyu-image-gen/scripts/providers/seedream.ts`）：支持 `doubao-seedream-5-0-pro-*` 与方舟 `ep-*` 接入点，并自动将 `--ar 2.35:1` 映射为 `3008x1280`（避免默认 `"2K"` 输出 1:1 方图）。
 2. **`afterwork-ai` 主题与首节 `<h2>` 防误删**（`themes/afterwork-ai.css` + `md-to-wechat.ts` + `render_baoyu_wechat.ts`）：无 `#` 一级标题时不误删第一节 `<h2>`，并强制关闭文末外链引用与图注。
 3. **HTML 模式本地图片自动解析**（`wechat-article.ts`）：直接传入 `--html wechat_ready.html` 时也能自动解析相对路径 `<img src="images/...">` 并通过占位符上传。
-4. **`--dry-run` 预检保护**（`wechat-article.ts`）：可在不启动公众号编辑器、不触发 `#js_submit` 创建草稿的前提下完成全量元数据与配图存在性校验。
+4. **API 默认封面目录兜底与双模式 `--dry-run` 预检**（`wechat-api.ts` + `wechat-article.ts`）：`wechat-api.ts` 支持自动查找文章目录 `cover.jpg`、`WECHAT_DEFAULT_COVER` 及 `~/.baoyu-skills/default-cover/` 下的默认封面图；双模式均支持 `--dry-run` 预检不建草稿。
 
 ---
 

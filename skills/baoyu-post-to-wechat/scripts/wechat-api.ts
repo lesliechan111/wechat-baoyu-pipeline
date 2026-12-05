@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -659,6 +660,130 @@ function parseArgs(argv: string[]): CliArgs {
   return args;
 }
 
+function readEnvFileKey(key: string): string | undefined {
+  const envPaths = [
+    path.join(process.cwd(), ".baoyu-skills", ".env"),
+    path.join(os.homedir(), ".baoyu-skills", ".env"),
+  ];
+  for (const envPath of envPaths) {
+    if (!fs.existsSync(envPath)) continue;
+    const lines = fs.readFileSync(envPath, "utf-8").split(/\r?\n/);
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const eq = trimmed.indexOf("=");
+      if (eq < 0) continue;
+      if (trimmed.slice(0, eq).trim() !== key) continue;
+      const val = trimmed.slice(eq + 1).trim().replace(/^['"]|['"]$/g, "");
+      if (val) return val;
+    }
+  }
+  return undefined;
+}
+
+function expandHome(p: string): string {
+  if (p === "~") return os.homedir();
+  if (p.startsWith("~/")) return path.join(os.homedir(), p.slice(2));
+  return p;
+}
+
+function pickImageFromDir(dirPath: string): string | undefined {
+  if (!fs.existsSync(dirPath) || !fs.statSync(dirPath).isDirectory()) return undefined;
+  const preferred = [
+    "default.jpg", "default.jpeg", "default.png", "default.webp",
+    "cover.jpg", "cover.jpeg", "cover.png", "cover.webp",
+  ];
+  for (const name of preferred) {
+    const candidate = path.join(dirPath, name);
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      return candidate;
+    }
+  }
+  const exts = new Set([".jpg", ".jpeg", ".png", ".webp"]);
+  const entries = fs.readdirSync(dirPath)
+    .filter((f) => !f.startsWith(".") && exts.has(path.extname(f).toLowerCase()))
+    .sort();
+  if (entries.length > 0) {
+    return path.join(dirPath, entries[0]!);
+  }
+  return undefined;
+}
+
+function resolveCoverAsset(
+  args: CliArgs,
+  frontmatter: Record<string, string>,
+  baseDir: string,
+): { coverPath?: string; coverSource?: string } {
+  const isRemoteUrl = (p: string) => /^https?:\/\//i.test(p);
+
+  if (args.cover) {
+    const resolved = isRemoteUrl(args.cover) || path.isAbsolute(args.cover)
+      ? args.cover
+      : path.resolve(process.cwd(), args.cover);
+    return { coverPath: resolved, coverSource: "cli(--cover)" };
+  }
+
+  const fmCover =
+    frontmatter.coverImage ||
+    frontmatter.featureImage ||
+    frontmatter.cover_image ||
+    frontmatter.cover ||
+    frontmatter.image;
+  if (fmCover) {
+    return { coverPath: fmCover, coverSource: "frontmatter" };
+  }
+
+  // Article directory auto-discovery (cover.jpg / cover.png / imgs/cover.*)
+  const articleCandidates = [
+    path.join(baseDir, "cover.jpg"),
+    path.join(baseDir, "cover.jpeg"),
+    path.join(baseDir, "cover.png"),
+    path.join(baseDir, "imgs", "cover.jpg"),
+    path.join(baseDir, "imgs", "cover.png"),
+  ];
+  for (const candidate of articleCandidates) {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      return { coverPath: candidate, coverSource: `article-dir(${path.relative(baseDir, candidate)})` };
+    }
+  }
+
+  // Configured default cover file or directory (WECHAT_DEFAULT_COVER env / ~/.baoyu-skills/.env)
+  const envDefault = process.env.WECHAT_DEFAULT_COVER || readEnvFileKey("WECHAT_DEFAULT_COVER");
+  if (envDefault) {
+    const expanded = expandHome(envDefault);
+    if (isRemoteUrl(expanded)) {
+      return { coverPath: expanded, coverSource: "env(WECHAT_DEFAULT_COVER)" };
+    }
+    if (fs.existsSync(expanded)) {
+      const stat = fs.statSync(expanded);
+      if (stat.isFile()) {
+        return { coverPath: expanded, coverSource: "env(WECHAT_DEFAULT_COVER)" };
+      }
+      if (stat.isDirectory()) {
+        const picked = pickImageFromDir(expanded);
+        if (picked) {
+          return { coverPath: picked, coverSource: "env-dir(WECHAT_DEFAULT_COVER)" };
+        }
+      }
+    }
+  }
+
+  // Standard default cover directory (~/.baoyu-skills/default-cover/) or file (~/.baoyu-skills/default-cover.{jpg,png})
+  const defaultDir = path.join(os.homedir(), ".baoyu-skills", "default-cover");
+  const fromDefaultDir = pickImageFromDir(defaultDir);
+  if (fromDefaultDir) {
+    return { coverPath: fromDefaultDir, coverSource: "default-cover-dir(~/.baoyu-skills/default-cover)" };
+  }
+  for (const name of ["default-cover.jpg", "default-cover.jpeg", "default-cover.png"]) {
+    const f = path.join(os.homedir(), ".baoyu-skills", name);
+    if (fs.existsSync(f) && fs.statSync(f).isFile()) {
+      return { coverPath: f, coverSource: `default-cover-file(~/.baoyu-skills/${name})` };
+    }
+  }
+
+  return {};
+}
+
 function extractHtmlTitle(html: string): string {
   const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
   if (titleMatch) return titleMatch[1]!;
@@ -775,15 +900,26 @@ async function main(): Promise<void> {
 
   if (!author && resolved.default_author) author = resolved.default_author;
 
+  const { coverPath, coverSource } = resolveCoverAsset(args, frontmatter, baseDir);
+  const needNewsCoverFallback = args.articleType === "news" && !coverPath;
+
   if (args.dryRun) {
+    const isRemote = (p: string) => /^https?:\/\//i.test(p);
+    const resolvedCoverExists = coverPath
+      ? (isRemote(coverPath) ? true : fs.existsSync(path.isAbsolute(coverPath) ? coverPath : path.resolve(baseDir, coverPath)))
+      : false;
     console.log(JSON.stringify({
       articleType: args.articleType,
+      publishMethod: args.remote || resolved.default_publish_method === "remote-api" ? "remote-api" : "api",
       title,
       author: author || undefined,
       digest: digest || undefined,
       sourceUrl: sourceUrl || undefined,
       htmlPath,
       contentLength: htmlContent.length,
+      coverPath: coverPath || undefined,
+      coverSource: coverSource || (needNewsCoverFallback ? "fallback(first-body-image)" : undefined),
+      coverExists: coverPath ? resolvedCoverExists : undefined,
       placeholderImageCount: contentImages.length || undefined,
       account: resolved.alias || undefined,
     }, null, 2));
@@ -795,18 +931,9 @@ async function main(): Promise<void> {
     console.error(`[wechat-api] Skipped incomplete credential source: ${skippedSource}`);
   }
   console.error(`[wechat-api] Credentials source: ${creds.source}`);
-
-  const rawCoverPath = args.cover ||
-    frontmatter.coverImage ||
-    frontmatter.featureImage ||
-    frontmatter.cover_image ||
-    frontmatter.cover ||
-    frontmatter.image;
-  const isRemoteUrl = (p: string) => /^https?:\/\//i.test(p);
-  const coverPath = rawCoverPath && !isRemoteUrl(rawCoverPath) && !path.isAbsolute(rawCoverPath) && args.cover
-    ? path.resolve(process.cwd(), rawCoverPath)
-    : rawCoverPath;
-  const needNewsCoverFallback = args.articleType === "news" && !coverPath;
+  if (coverPath) {
+    console.error(`[wechat-api] Cover resolved (${coverSource}): ${coverPath}`);
+  }
 
   const useRemote = args.remote || resolved.default_publish_method === "remote-api";
   const method = useRemote ? "remote-api" : "api";
