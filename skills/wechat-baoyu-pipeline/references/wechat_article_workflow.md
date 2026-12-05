@@ -24,7 +24,7 @@
 - 标点规范：中文全角标点，英文品牌大小写准确（OpenAI、GitHub、API、token），英文与中文括号间不加空格。
 
 ### 三、可配置配图与零杂讯红线
-- **按 `~/.baoyu-skills/wechat-baoyu-pipeline/EXTEND.md` 动态执行**：默认模型 `doubao-seedream-5-0-flash-260915`（`normal` 1K 微信适配省钱档），可随时切换 `5-0-lite` / `5-0-pro-260628` / `4-5-251128` / `ep-*`，并自由选择 `budget-editorial` / `official-only` / `hybrid-ai` / `full-ai` / `ask` 五种配图模式与 `max_ai_images_per_article` 张数上限。
+- **统一由 `~/.baoyu-skills/.env` 控制（Agent 通过 `scripts/read_config.py` 安全读取）**：默认 `SEEDREAM_IMAGE_MODEL=doubao-seedream-5-0-flash-260915`、`IMAGE_QUALITY=normal`（1K 微信适配省钱档），可随时在 `.env` 切换 `5-0-lite` / `5-0-pro-260628` / `4-5-251128` / `ep-*`，并自由选择 `IMAGE_MODE`（`budget-editorial` / `official-only` / `hybrid-ai` / `full-ai` / `ask`）与 `MAX_AI_IMAGES_PER_ARTICLE` 张数上限。
 - **正文结构/对比/数据图**：默认走 `scripts/render_card.ts` 本地免费渲染 2x 编辑风浅色信息图，避免花钱用 AI 画抽象发光块。
 - **零杂讯红线**：图内、图下及正文一律不写来源/图源、不写“以上数据来自 XX”、不写免责声明、不写脚注、不写小字说明；Markdown 图片仅写纯净 `![](images/xxx.jpg)`，文末不加参考链接/引用链接区块。
 

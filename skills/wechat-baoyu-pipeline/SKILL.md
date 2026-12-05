@@ -22,14 +22,14 @@ version: 1.0.0
   - `{baseDir}/references/wechat_article_workflow.md`
   - `{baseDir}/references/humanizer_rules.md`（Step 5 必须重新通读 31 条，严禁凭印象清洗）
 - **内置脚本**：
+  - `{baseDir}/scripts/read_config.py`：**安全配置读取器**（从统一配置文件 `~/.baoyu-skills/.env` 读取全部模型、画质、配图策略与发布方式，以 JSON 返回且绝不输出任何密钥明文）
   - `{baseDir}/scripts/check_dedup.py`：三处选题去重校验（`topic_history.json` + `topics/backlog.md` + `topics/YYYY-MM-DD.md`）
   - `{baseDir}/scripts/render_card.ts`：零成本本地 2x Retina 编辑风信息图渲染器（调用本机 Chrome Headless，支持 `flow` / `compare` / `grid` / `metrics` JSON 或自定义 HTML，用于流程图/对比图/数据卡片）
   - `{baseDir}/scripts/finalize_images.py`：基于 macOS `sips` 将官方原图或豆包 PNG 封面精准裁切/转换为 `2.35:1` 的 `cover.jpg` 并核验尺寸
   - `{baseDir}/scripts/render_baoyu_wechat.ts`：调用 `baoyu-post-to-wechat` 内置 `baoyu-md` 引擎，自动同步 `{baseDir}/themes/afterwork-ai.css` 并按 `--no-cite`、保留首个 `<h2>`、零图注规范输出 `wechat_ready.html`
-- **底座配置**：
-  - 生图模型与配图策略：`~/.baoyu-skills/wechat-baoyu-pipeline/EXTEND.md`（可自由选择 `image_model` 默认 `doubao-seedream-5-0-flash-260915`、`image_quality`、`image_mode`、`cover_strategy`、`body_diagram_strategy`、`max_ai_images_per_article`、`ai_visual_style` 等）
-  - 火山引擎生图与微信草稿配置：`~/.baoyu-skills/.env`（`ARK_API_KEY`、`SEEDREAM_IMAGE_MODEL`；若走官方 API 推草稿箱，在此配置 `WECHAT_APP_ID`、`WECHAT_APP_SECRET` 与默认封面目录 `WECHAT_DEFAULT_COVER=~/.baoyu-skills/default-cover`）
-  - 微信发布模式：`~/.baoyu-skills/baoyu-post-to-wechat/EXTEND.md`（支持 `default_publish_method: api` 官方草稿箱接口，或 `browser` 本地 Chrome 免密钥模式；**两种模式均只存草稿箱、绝不自动发表**）
+- **统一配置入口（单文件）**：
+  - **`~/.baoyu-skills/.env`**（权限 `600`）：所有配置均集中在此一个文件中（含火山引擎 `ARK_API_KEY`、`SEEDREAM_IMAGE_MODEL` 默认 `doubao-seedream-5-0-flash-260915`、`IMAGE_QUALITY`、`IMAGE_MODE`、`COVER_STRATEGY`、`BODY_DIAGRAM_STRATEGY`、`MAX_AI_IMAGES_PER_ARTICLE`、`AI_VISUAL_STYLE`、微信 `WECHAT_PUBLISH_METHOD`、`WECHAT_APP_ID`、`WECHAT_APP_SECRET`、`WECHAT_DEFAULT_COVER`、`WECHAT_PIPELINE_WORKSPACE`、`WECHAT_DEFAULT_AUTHOR`）。
+  - Agent 读取配置时**必须执行 `python3 "{baseDir}/scripts/read_config.py"`**，不得直接 `cat` 或 `read_file` 查看 `.env` 明文。
 
 ---
 
@@ -43,14 +43,14 @@ version: 1.0.0
    - 不得在文案里写一句等待确认却继续把后面步骤一口气跑完。
 3. **三处去重红线**：每次选题前必须运行 `{baseDir}/scripts/check_dedup.py` 检查 `topic_history.json`、`topics/backlog.md` 与近期 `topics/YYYY-MM-DD.md`；**同题不同角度也算重复，一律换题**。
 4. **可配置配图与零杂讯红线**：
-   - 执行 Step 6 前**必须先读取 `~/.baoyu-skills/wechat-baoyu-pipeline/EXTEND.md`**（若 `image_mode: ask` 或用户在对话里指定了本次策略/模型，以用户选择为准）。
-   - 严格遵守配置中的 `image_model`（默认 `doubao-seedream-5-0-flash-260915`）、`image_quality`（默认 `normal` 1K 微信适配档）、`image_mode`、`cover_strategy`、`body_diagram_strategy` 与 `max_ai_images_per_article`（单篇 AI 生图张数硬上限）。
+   - 执行 Step 6 前**必须先运行 `python3 "{baseDir}/scripts/read_config.py"` 读取统一配置 `~/.baoyu-skills/.env`**（若 `image.mode == "ask"` 或用户在对话里临时指定了模型/策略，以用户选择为准）。
+   - 严格遵守配置中的 `image.model`（默认 `doubao-seedream-5-0-flash-260915`）、`image.quality`（默认 `normal` 1K 微信适配档）、`image.mode`、`image.cover_strategy`、`image.body_diagram_strategy` 与 `image.max_ai_images_per_article`（单篇 AI 生图张数硬上限）。
    - 默认模式 `budget-editorial` 下：官方高清原图/截图优先，正文架构/流程/对比/数据图优先走免费 `{baseDir}/scripts/render_card.ts`（2x 编辑风白底信息图，¥0），AI 生图最多 1 张（仅无官方封面时兜底）。
    - 当 `ban_cyber_neon_cliche: true` 时，AI 提示词禁用“黑底绿光 / 发光方块 / 抽象神经网络节点 / 回路光束 / 全息粒子”等廉价赛博模板词，改用真实物理场景与自然光/室内柔光科技杂志摄影风。
    - 当 `ban_ai_human_portraits: true` 时，绝不使用 AI 真人肖像图。
    - 当 `zero_noise_captions: true` 时，图内、图下及正文一律不写来源/图源/“以上数据来自 XX”/免责声明/脚注/小字说明；Markdown 仅写纯净 `![](images/xxx.jpg)`，文末不加参考链接/引用链接区块。
 5. **发布与安全红线**：
-   - 支持双模式自动推草稿箱（以 `~/.baoyu-skills/baoyu-post-to-wechat/EXTEND.md` 的 `default_publish_method` 为准）：
+   - 支持双模式自动推草稿箱（以 `read_config.py` 读取的 `wechat.publish_method` 为准，配置在 `~/.baoyu-skills/.env` 的 `WECHAT_PUBLISH_METHOD`）：
      - **`api` 模式（默认、推荐）**：**允许且鼓励 Agent 直接调用 `wechat-api.ts` 脚本**走微信官方草稿箱接口（`cgi-bin/draft/add`）。脚本进程内部会自行读取 `~/.baoyu-skills/.env` 中的 `WECHAT_APP_ID` / `WECHAT_APP_SECRET` 并自动查找文章目录 `cover.jpg` 或 `~/.baoyu-skills/default-cover/` 默认封面图；Agent **无需也不得**用 `cat` / `read_file` 读取、打印或向 Git 提交 `.env` 中的明文密钥。
      - **`browser` 模式（免密钥、免 IP 白名单兜底）**：通过本地已登录 Chrome 粘贴正文与正文图并存草稿。
    - **只存草稿、绝不自动发表、绝不动草稿箱里已有草稿**。
@@ -95,9 +95,9 @@ version: 1.0.0
 - 中文全角标点、英文品牌大小写准确、中英括号间不加空格。
 - 清洗后逐段对照 `draft.md` 核对：**事实、数字、`【待核实：…】`、归因与限定词一个不能少、不能改、不能强化**。
 
-### Step 6：标题、摘要与配图（读取 `EXTEND.md` 按用户配置执行）
+### Step 6：标题、摘要与配图（读取统一配置 `~/.baoyu-skills/.env` 按用户选择执行）
 
-0. **读取配图配置**：先读取 `~/.baoyu-skills/wechat-baoyu-pipeline/EXTEND.md`；若 `image_mode: ask`，先向用户确认本次使用的**模型**（默认 `doubao-seedream-5-0-flash-260915`，可选 `5-0-lite` / `5-0-pro-260628` / `4-5-251128` / `ep-*`）与**配图模式**（`budget-editorial` / `official-only` / `hybrid-ai` / `full-ai`）。
+0. **读取配置**：先运行 `python3 "{baseDir}/scripts/read_config.py"` 获取非密钥配置；若 `image.mode == "ask"`，先向用户确认本次使用的**模型**（默认 `doubao-seedream-5-0-flash-260915`，可选 `5-0-lite` / `5-0-pro-260628` / `4-5-251128` / `ep-*`）与**配图模式**（`budget-editorial` / `official-only` / `hybrid-ai` / `full-ai`）。
 1. **标题与摘要**：
    - `titles.md`：10 个 `≤30` 字备选标题（禁用“震惊/王炸/杀疯了/炸裂”），标明 1 个首选。
    - `digest.md`：1 条 `≤54` 字摘要。

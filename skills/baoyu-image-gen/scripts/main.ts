@@ -615,10 +615,12 @@ export function mergeConfig(args: CliArgs, extend: Partial<ExtendConfig>): CliAr
     args.imageApiDialect ??
     extend.default_image_api_dialect ??
     parseOpenAIImageApiDialect(process.env.OPENAI_IMAGE_API_DIALECT);
+  const envQualityRaw = (process.env.IMAGE_QUALITY || process.env.SEEDREAM_IMAGE_QUALITY || "").trim().toLowerCase();
+  const envQuality: Quality | null = envQualityRaw === "normal" || envQualityRaw === "2k" ? envQualityRaw : null;
   return {
     ...args,
     provider: args.provider ?? extend.default_provider ?? null,
-    quality: args.quality ?? extend.default_quality ?? null,
+    quality: args.quality ?? envQuality ?? extend.default_quality ?? null,
     aspectRatio,
     aspectRatioSource:
       args.aspectRatioSource ??

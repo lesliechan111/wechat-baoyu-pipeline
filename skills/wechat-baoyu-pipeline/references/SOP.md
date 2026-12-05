@@ -74,10 +74,10 @@
 
 - 生成 10 个 `≤30` 字的备选标题，要求克制、有信息量，禁用“震惊 / 王炸 / 杀疯了 / 炸裂”这类词，标出 1 个首选，存入 `titles.md`。
 - 写 1 条 `≤54` 字的公众号摘要（列表页展示，说清看点，不剧透结论），存入 `digest.md`。
-- **封面与正文配图（按 `~/.baoyu-skills/wechat-baoyu-pipeline/EXTEND.md` 可配置执行）**：
-  - 默认模型为 `doubao-seedream-5-0-flash-260915`（可在配置中自由切换 `5-0-lite` / `5-0-pro-260628` / `4-5-251128` / `ep-*` 及 `normal` / `2k` 画质档位）。
-  - 支持 `budget-editorial`（默认推荐：官方图优先 + 免费 `render_card.ts` 编辑风信息图 + AI 最多 1 张封面兜底）、`official-only`（零生图成本）、`hybrid-ai`、`full-ai`、`ask`（每次现选）五种模式。
-  - 开启 `ban_cyber_neon_cliche: true` 时禁用黑底绿光/发光方块等廉价 AI 模板词；开启 `ban_ai_human_portraits: true` 时绝不用 AI 人物图。
+- **封面与正文配图（按统一配置 `~/.baoyu-skills/.env` 执行，Agent 通过 `scripts/read_config.py` 读取）**：
+  - 默认模型为 `doubao-seedream-5-0-flash-260915`（在 `.env` 修改 `SEEDREAM_IMAGE_MODEL` / `IMAGE_QUALITY` 即可切换 `5-0-lite` / `5-0-pro-260628` / `4-5-251128` / `ep-*` 及 `normal` / `2k` 画质档位）。
+  - 支持 `IMAGE_MODE` 五种模式：`budget-editorial`（默认推荐：官方图优先 + 免费 `render_card.ts` 编辑风信息图 + AI 最多 1 张封面兜底）、`official-only`（零生图成本）、`hybrid-ai`、`full-ai`、`ask`（每次现选）。
+  - 开启 `BAN_CYBER_NEON_CLICHE=true` 时禁用黑底绿光/发光方块等廉价 AI 模板词；开启 `BAN_AI_HUMAN_PORTRAITS=true` 时绝不用 AI 人物图。
 - **零杂讯红线**：无论是真实截图、本地卡片还是 AI 生成图，图内、图下及正文一律不写来源/图源、不写“以上数据来自 XX”、不写免责声明、不写脚注、不写小字说明；Markdown 图片仅写纯净的 `![](images/xxx.jpg)`，文末不加参考链接/脚注区块。
 
 ## Step 7 [排版与交付]（⏸ 必停确认点 ②）

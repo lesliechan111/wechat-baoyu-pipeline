@@ -16,7 +16,8 @@
   - **本地 Chrome 浏览器模式（免密钥兜底）**：把 `~/.baoyu-skills/baoyu-post-to-wechat/EXTEND.md` 改为 `default_publish_method: browser` 即可免 API 密钥、免 IP 白名单推送。
 - **严谨写作与去 AI 味规范**：内置 `SOP.md`、`wechat_article_workflow.md` 与 31 条 `humanizer_rules.md`，严守事实红线（查不到标 `【待核实：…】`）与零杂讯红线（无图源小字、无文末引用链接）。
 - **两处真实硬停点**：大纲产出后停、终稿与封面产出后停，杜绝“假装暂停”。
-- **可配置生图模型与配图规则（兼顾省钱与高级感）**：通过 `~/.baoyu-skills/wechat-baoyu-pipeline/EXTEND.md` 自由选择生图模型（默认 `doubao-seedream-5-0-flash-260915`，支持 `5-0-lite` / `5-0-pro-260628` / `4-5-251128` / `ep-*`）、分辨率档位（`normal` 1K 微信省钱档 vs `2k`）与配图策略（`budget-editorial` / `official-only` / `hybrid-ai` / `full-ai` / `ask`），内置零成本本地 Chrome 编辑风信息图渲染器 `render_card.ts` 与 429 指数退避限流保护。
+- **单文件统一配置（`~/.baoyu-skills/.env`）**：生图模型（默认 `doubao-seedream-5-0-flash-260915`，支持 `5-0-lite` / `5-0-pro-260628` / `4-5-251128` / `ep-*`）、画质档位（`normal` / `2k`）、配图策略（`budget-editorial` / `official-only` / `hybrid-ai` / `full-ai` / `ask`）、单篇 AI 张数上限、公众号推送模式（`api` / `browser`）与密钥全部收口在 `~/.baoyu-skills/.env` 一个文件内，附完整中文说明，改完立即生效。
+- **兼顾成本与质感**：内置零成本本地 Chrome 编辑风信息图渲染器 `render_card.ts`（¥0）与 429 指数退避限流保护；Agent 通过 `read_config.py` 读取非密钥配置，绝不暴露密钥明文。
 - **开箱可验证**：内置三处去重脚本、豆包单元测试、以及 `wechat-article.ts --dry-run` 预检开关（演练不创建测试草稿）。
 
 ---
@@ -56,7 +57,7 @@ wechat-baoyu-pipeline/
     │   ├── SKILL.md
     │   ├── references/                          # SOP.md / humanizer_rules.md / wechat_article_workflow.md
     │   ├── themes/afterwork-ai.css              # 微信排版样式主题
-    │   └── scripts/                             # check_dedup.py / render_card.ts / finalize_images.py / render_baoyu_wechat.ts
+    │   └── scripts/                             # read_config.py / check_dedup.py / render_card.ts / finalize_images.py / render_baoyu_wechat.ts
     ├── baoyu-post-to-wechat/                    # 排版引擎 + 官方 API / 本地 Chrome 双模式推草稿箱
     ├── baoyu-cover-image/                       # 2.35:1 封面生成规范
     ├── baoyu-article-illustrator/               # 正文配图补位规范
@@ -88,48 +89,50 @@ cd wechat-baoyu-pipeline
 > ./install.sh --target all --mode link --workspace ~/wechat-gzh-workspace
 > ```
 
-### 3. 填入配置（火山引擎生图 Key + 微信草稿箱 API）
+### 3. 统一配置入口：只改 `~/.baoyu-skills/.env` 一个文件
 
-安装脚本会自动生成权限为 `600` 的 `~/.baoyu-skills/.env` 与默认封面目录 `~/.baoyu-skills/default-cover/`：
-
-1. 打开 `~/.baoyu-skills/.env` 填入对应配置：
+安装脚本会自动生成带完整中文注释的 `~/.baoyu-skills/.env`（权限 `600`）与默认封面目录 `~/.baoyu-skills/default-cover/`。**生图模型、画质档位、配图策略、公众号 API/浏览器模式与密钥全部集中在 `~/.baoyu-skills/.env` 这一个文件里，不用去翻多个 `EXTEND.md`：**
 
 ```dotenv
-# 豆包生图（火山方舟，默认极速高性价比 5.0 Flash）
+# 1. 火山引擎豆包生图
 ARK_API_KEY=你的火山方舟_API_KEY
 SEEDREAM_IMAGE_MODEL=doubao-seedream-5-0-flash-260915 # 可选 5-0-lite / 5-0-pro-260628 / 4-5-251128 / ep-xxxxxxxx
 SEEDREAM_BASE_URL=https://ark.cn-beijing.volces.com/api/v3
+IMAGE_QUALITY=normal                                  # normal(1K省钱档) | 2k(高分辨率)
 
-# 微信公众号官方草稿箱接口（仅存草稿，需在公众号后台加本机出口 IP 白名单）
+# 2. 配图规则与成本控制
+IMAGE_MODE=budget-editorial                           # budget-editorial | official-only | hybrid-ai | full-ai | ask
+COVER_STRATEGY=official-first                         # official-first | ai-always | default-cover-only
+BODY_DIAGRAM_STRATEGY=local-card                      # local-card(免费信息图) | ai-gen | official-screenshot-only
+MAX_AI_IMAGES_PER_ARTICLE=1                           # 单篇 AI 生图张数上限（0 = 零 AI 费用）
+AI_VISUAL_STYLE=editorial-photo                       # editorial-photo | minimal-flat | tech-dark | custom
+BAN_CYBER_NEON_CLICHE=true                            # 禁用廉价黑底绿光/发光方块模板词
+BAN_AI_HUMAN_PORTRAITS=true                           # 禁用 AI 真人肖像图
+ZERO_NOISE_CAPTIONS=true                              # 图内图下零杂讯
+
+# 3. 微信公众号草稿箱推送
+WECHAT_PUBLISH_METHOD=api                             # api(官方草稿接口) | browser(本地 Chrome 免密钥)
 WECHAT_APP_ID=你的公众号_AppID
 WECHAT_APP_SECRET=你的公众号_AppSecret
 WECHAT_DEFAULT_COVER=~/.baoyu-skills/default-cover
 
-# 工作区与默认作者
+# 4. 工作区与默认作者
 WECHAT_PIPELINE_WORKSPACE=~/wechat-gzh-workspace
 WECHAT_DEFAULT_AUTHOR=你的署名
 ```
 
-2. 把一张默认封面图（如 `default.jpg`，推荐 `2.35:1`）放进 `~/.baoyu-skills/default-cover/`：
-   - 推送时如果当前文章目录已有专属 `cover.jpg`，优先用文章专属封面；
-   - 如果没传 `--cover` 且文章目录没有封面图，自动用 `~/.baoyu-skills/default-cover/` 里的默认图片，无需每次指定。
-3. 如不想配微信 API 或遇到 IP 白名单限制，可把 `~/.baoyu-skills/baoyu-post-to-wechat/EXTEND.md` 改成 `default_publish_method: browser` 切到本地 Chrome 模式。
+把一张默认封面图（如 `default.jpg`，推荐 `2.35:1`）放进 `~/.baoyu-skills/default-cover/` 即可自动兜底；完整参数说明见 [.env.example](.env.example)。
 
-> **安全提醒**：`~/.baoyu-skills/.env` 位于本机用户目录且权限为 `600`，绝不要提交到 GitHub。
-
-### 4. 自定义生图模型与配图策略（`~/.baoyu-skills/wechat-baoyu-pipeline/EXTEND.md`）
-
-无需改任何代码，直接编辑 `~/.baoyu-skills/wechat-baoyu-pipeline/EXTEND.md` 即可按需切换：
-
-| 配置项 | 默认值 | 可选值与说明 |
+| 关键配置项 | 默认值 | 可选值与作用 |
 | :--- | :--- | :--- |
-| `image_model` | `doubao-seedream-5-0-flash-260915` | `doubao-seedream-5-0-flash-260915`（极速省钱）/ `doubao-seedream-5-0-lite` / `doubao-seedream-5-0-pro-260628`（旗舰）/ `doubao-seedream-4-5-251128` / `ep-*` |
-| `image_quality` | `normal` | `normal`（1K 微信适配：`1600x680` / `1408x792`，更快更省）/ `2k`（`3008x1280` / `2560x1440`） |
-| `image_mode` | `budget-editorial` | `budget-editorial`（官方图 + 免费信息图 + AI 最多 1 张封面）/ `official-only`（¥0 全免 AI）/ `hybrid-ai` / `full-ai` / `ask`（每次现问） |
-| `body_diagram_strategy` | `local-card` | `local-card`（免费本地 `render_card.ts` 编辑风信息图）/ `ai-gen` / `official-screenshot-only` |
-| `max_ai_images_per_article` | `1` | 单篇 AI 生图张数硬上限（`0` = 彻底禁用 AI 生图） |
-| `ai_visual_style` | `editorial-photo` | `editorial-photo`（自然光杂志摄影）/ `minimal-flat` / `tech-dark` / `custom` |
-| `ban_cyber_neon_cliche` | `true` | 拉黑“黑底绿光/发光方块/抽象神经网络节点”等廉价 AI 模板词 |
+| `SEEDREAM_IMAGE_MODEL` | `doubao-seedream-5-0-flash-260915` | `5-0-flash-260915`（极速省钱）/ `5-0-lite` / `5-0-pro-260628`（旗舰）/ `4-5-251128` / `ep-*` |
+| `IMAGE_QUALITY` | `normal` | `normal`（1K 微信适配：`1600x680` / `1408x792`）/ `2k`（`3008x1280` / `2560x1440`） |
+| `IMAGE_MODE` | `budget-editorial` | `budget-editorial`（官方图 + 免费卡片 + AI 最多 1 张）/ `official-only`（¥0）/ `hybrid-ai` / `full-ai` / `ask`（每次现问） |
+| `BODY_DIAGRAM_STRATEGY` | `local-card` | `local-card`（免费本地 `render_card.ts` 编辑风卡片）/ `ai-gen` / `official-screenshot-only` |
+| `MAX_AI_IMAGES_PER_ARTICLE` | `1` | 单篇 AI 生图张数硬上限（`0` = 完全禁用 AI 生图） |
+| `WECHAT_PUBLISH_METHOD` | `api` | `api`（官方草稿接口，需 IP 白名单）/ `browser`（本地 Chrome 免密钥） |
+
+> **安全提醒**：`~/.baoyu-skills/.env` 位于本机用户目录且权限为 `600`，绝不要提交到 GitHub；Agent 通过 `python3 ~/.agents/skills/wechat-baoyu-pipeline/scripts/read_config.py` 安全读取非密钥配置。
 
 ---
 

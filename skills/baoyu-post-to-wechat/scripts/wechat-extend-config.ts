@@ -231,13 +231,37 @@ function selectAccount(config: WechatExtendConfig, alias?: string): WechatAccoun
   return config.accounts.find(a => a.default);
 }
 
+function readSingleEnvVar(key: string): string | undefined {
+  if (process.env[key]?.trim()) return process.env[key]!.trim();
+  const envPaths = [
+    path.join(process.cwd(), ".baoyu-skills", ".env"),
+    path.join(homeDir(), ".baoyu-skills", ".env"),
+  ];
+  for (const envPath of envPaths) {
+    if (!fs.existsSync(envPath)) continue;
+    const lines = fs.readFileSync(envPath, "utf-8").split(/\r?\n/);
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const eq = trimmed.indexOf("=");
+      if (eq < 0) continue;
+      if (trimmed.slice(0, eq).trim() !== key) continue;
+      const val = stripQuotes(trimmed.slice(eq + 1).trim());
+      if (val) return val;
+    }
+  }
+  return undefined;
+}
+
 export function resolveAccount(config: WechatExtendConfig, alias?: string): ResolvedAccount {
   const acct = selectAccount(config, alias);
+  const envMethod = readSingleEnvVar("WECHAT_PUBLISH_METHOD");
+  const envAuthor = readSingleEnvVar("WECHAT_DEFAULT_AUTHOR");
   return {
     name: acct?.name,
     alias: acct?.alias,
-    default_publish_method: acct?.default_publish_method ?? config.default_publish_method,
-    default_author: acct?.default_author ?? config.default_author,
+    default_publish_method: acct?.default_publish_method ?? envMethod ?? config.default_publish_method,
+    default_author: acct?.default_author ?? envAuthor ?? config.default_author,
     need_open_comment: acct?.need_open_comment ?? config.need_open_comment ?? 1,
     only_fans_can_comment: acct?.only_fans_can_comment ?? config.only_fans_can_comment ?? 0,
     app_id: acct?.app_id,
