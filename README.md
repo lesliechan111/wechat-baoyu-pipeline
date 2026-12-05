@@ -193,19 +193,6 @@ npx -y bun ~/.agents/skills/baoyu-post-to-wechat/scripts/wechat-article.ts \
 
 ---
 
-## 上传到你的 GitHub
-
-仓库已完成 `git init` 与脱敏核查，后续关联你的远程地址即可直接推送：
-
-```bash
-cd my-gzh-skills
-git remote add origin https://github.com/<你的用户名>/my-gzh-skills.git
-git branch -M main
-git push -u origin main
-```
-
----
-
 ## 致谢与许可
 
 - 本仓库采用 **MIT License** 开源（详见 [LICENSE](LICENSE)）。
