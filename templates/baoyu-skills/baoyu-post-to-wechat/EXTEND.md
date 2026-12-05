@@ -1,0 +1,1 @@
+default_publish_method: browser

@@ -1,0 +1,189 @@
+# my-gzh-skills
+
+一套轻量、零 Docker、跨 Agent 通用的**微信公众号 AI 内容生产流水线技能集（Agent Skills）**。
+
+将高质量公众号的写作红线、三处选题查重、两处人工硬停点、31 条深度去 AI 味、官方图优先 + **火山引擎豆包 `Doubao-Seedream-5.0-pro`** 补位生图、`afterwork-ai` 微信排版，以及 **本地 Chrome 免 API 推草稿箱**，整合成一套开箱即用的标准化技能包。
+
+> 遵循开放 Agent Skills 目录结构：不绑定特定平台或模型，可用于 **Antigravity、Claude Code、Codex、Cursor、OpenClaw**，以及接入 **DeepSeek、Muse** 等任意模型的本地 Agent。
+
+---
+
+## 核心特性
+
+- **零重型基础设施**：无需 Docker / Dify / 数据库，只需本机 Node.js、Python 3 与 Google Chrome。
+- **个人未认证号友好**：全流程只用本地 Chrome 浏览器模式推草稿箱，**不配置、不触碰微信公众号 `AppID / AppSecret`**，彻底绕开 API 权限与 IP 白名单 `40164` 限制；**只存草稿、绝不自动发表**。
+- **严谨写作与去 AI 味规范**：内置 `SOP.md`、`wechat_article_workflow.md` 与 31 条 `humanizer_rules.md`，严守事实红线（查不到标 `【待核实：…】`）与零杂讯红线（无图源小字、无文末引用链接）。
+- **两处真实硬停点**：大纲产出后停、终稿与封面产出后停，杜绝“假装暂停”。
+- **豆包 5.0 Pro 原生适配**：内置补丁支持火山方舟预置模型 ID（`doubao-seedream-5-0-pro-260628`）与自定义推理接入点（`ep-*`），自动将 `--ar 2.35:1` 映射为 `3008x1280` 合法像素尺寸并裁切转存为 `cover.jpg`。
+- **开箱可验证**：内置三处去重脚本、豆包单元测试、以及 `wechat-article.ts --dry-run` 预检开关（演练不创建测试草稿）。
+
+---
+
+## 整体流程
+
+```mermaid
+flowchart TD
+    T0["每日定时 / 手动触发"] --> S1["Step 1-2: 抓一手 AI 热点 + 三处查重"]
+    S1 --> P0["⏸ 停点 0: 输出 3 个候选，等人工选 1 题"]
+    P0 --> S3["Step 3: 深度信源核实 research.md + 大纲 outline.md"]
+    S3 --> P1["⏸ 停点 1: 核心观点与大纲确认"]
+    P1 --> S4["Step 4: 撰写初稿 draft.md (2000-3500 字, 无 H1)"]
+    S4 --> S5["Step 5: 重读 31 条 humanizer_rules.md 清洗 -> clean.md"]
+    S5 --> S6["Step 6: 10 标题 + 摘要 + 官方图优先 / 豆包 5.0 Pro 封面与插图"]
+    S6 --> S7["Step 7: baoyu-md (afterwork-ai 主题, --no-cite) -> wechat_ready.html"]
+    S7 --> P2["⏸ 停点 2: 终稿、标题与封面拍板"]
+    P2 --> S8["Step 8: 本地 Chrome 推草稿箱 (只存草稿不群发)"]
+```
+
+---
+
+## 仓库目录结构
+
+```text
+my-gzh-skills/
+├── README.md                                    # 本使用说明
+├── install.sh                                   # 多 Agent 一键安装 / 软链接脚本
+├── .env.example                                 # 火山方舟与工作区配置模板（不含密钥）
+├── .gitignore                                   # 严格排除密钥、依赖与运行产物
+├── LICENSE / THIRD_PARTY_NOTICES.md             # MIT 许可与上游开源致谢
+├── templates/
+│   ├── baoyu-skills/                            # 各底座技能 EXTEND.md 默认偏好模板
+│   └── workspace/                               # 干净工作区模板（topic_history.json / backlog.md）
+└── skills/
+    ├── wechat-baoyu-pipeline/                   # ★ 主控技能（含 SOP / 31 条去 AI 味 / 主题 / 脚本）
+    │   ├── SKILL.md
+    │   ├── references/                          # SOP.md / humanizer_rules.md / wechat_article_workflow.md
+    │   ├── themes/afterwork-ai.css              # 微信排版样式主题
+    │   └── scripts/                             # check_dedup.py / finalize_images.py / render_baoyu_wechat.ts
+    ├── baoyu-post-to-wechat/                    # 排版引擎 + 本地 Chrome 免 API 推草稿箱（含 --dry-run 增强）
+    ├── baoyu-cover-image/                       # 2.35:1 封面生成规范
+    ├── baoyu-article-illustrator/               # 正文配图补位规范
+    └── baoyu-image-gen/                         # 生图执行器（已适配豆包 Doubao-Seedream-5.0-pro）
+```
+
+---
+
+## 快速开始
+
+### 1. 前置环境（macOS 推荐）
+
+- **Node.js**（带 `npx`，脚本会自动通过 `npx -y bun` 运行，或安装 `bun` 提速）
+- **Python 3**（标准库即可，封面裁切调用 macOS 原生 `sips`，无需额外装 Pillow）
+- **Google Chrome**（本地已登录微信公众号后台 `https://mp.weixin.qq.com/`）
+
+### 2. 一键安装
+
+```bash
+git clone <你的仓库地址> my-gzh-skills
+cd my-gzh-skills
+
+# 默认安装到 ~/.agents/skills（Antigravity / Codex / OpenClaw 直接识别）
+./install.sh --workspace ~/wechat-gzh-workspace
+```
+
+> **开发 / 随改随生效模式**：加上 `--mode link` 会以软链接挂载本仓库的 `skills/*`，以后 `git pull` 或修改规范自动同步到所有已连接的 Agent：
+> ```bash
+> ./install.sh --target all --mode link --workspace ~/wechat-gzh-workspace
+> ```
+
+### 3. 填入火山引擎 API Key
+
+安装脚本会自动生成权限为 `600` 的 `~/.baoyu-skills/.env`，打开填入你的火山方舟 Key 与默认作者：
+
+```dotenv
+ARK_API_KEY=你的火山方舟_API_KEY
+SEEDREAM_IMAGE_MODEL=doubao-seedream-5-0-pro-260628   # 若使用自定义接入点则填 ep-xxxxxxxx
+SEEDREAM_BASE_URL=https://ark.cn-beijing.volces.com/api/v3
+
+WECHAT_PIPELINE_WORKSPACE=~/wechat-gzh-workspace
+WECHAT_DEFAULT_AUTHOR=你的署名
+```
+
+> **安全提醒**：`~/.baoyu-skills/.env` 位于用户目录且权限为 `600`，绝不要提交到 GitHub；也不要在其中写入任何微信公众号 `AppSecret`。
+
+---
+
+## 多 Agent 接入指南（DeepSeek / Muse / Claude Code / Cursor 等）
+
+只要目标 Agent 具备 **① 联网检索、② 读写本地文件、③ 执行本地 Shell 命令** 三项能力，即可完整复用整套技能：
+
+| Agent / 运行环境 | 接入方式 |
+| :--- | :--- |
+| **Antigravity / Codex / OpenClaw** | 执行 `./install.sh`（默认写入 `~/.agents/skills/`，自动发现）。 |
+| **Claude Code** | 执行 `./install.sh --target claude`（写入 `~/.claude/skills/`）。 |
+| **Cursor** | 执行 `./install.sh --target cursor`（或 `--dir <项目>/.cursor/skills`）。 |
+| **DeepSeek / Muse / 自定义本地 Agent** | 执行 `./install.sh --dir <该 Agent 的 skills 目录>`；若框架不支持自动发现 Skills，直接让 Agent 在开场读取 `skills/wechat-baoyu-pipeline/SKILL.md` 并调用本地脚本即可。 |
+| **纯云端网页对话（无本机 Shell）** | 将 `references/SOP.md` + `references/humanizer_rules.md` 喂给 DeepSeek / Muse 完成前半程（选题、大纲、正文、去 AI 味、标题与生图提示词），再在本机终端跑下方脚本出图、排版与推草稿箱。 |
+
+### 推荐的三段式触发口令（换任意大模型都稳不跑飞）
+
+1. **每日选题（停点 0）**：
+   > 用 `wechat-baoyu-pipeline` 只执行 Step 1–2：抓过去 24–48 小时 AI 热点，跑 `check_dedup.py` 查重后输出 3 个候选存入 `candidates/YYYY-MM-DD.md` 就停。
+2. **调研与大纲（停点 ①）**：
+   > 选第 2 个选题，只执行 Step 3 写出 `research.md` 和 `outline.md`，停下来等我确认大纲。
+3. **正文、去 AI 味、配图与排版（停点 ②）**：
+   > 大纲确认，继续执行 Step 4–7 产出终稿、配图和 `wechat_ready.html`，不要推草稿箱，等我最终拍板。
+4. **推草稿箱（人工点头后）**：
+   > 确认选用第 1 个标题和当前封面，先跑 `--dry-run` 校验无误后，再走本地 Chrome 浏览器模式推到草稿箱（只存草稿，绝不发表）。
+
+---
+
+## 独立脚本与校验命令速查
+
+```bash
+# 1. 豆包 Seedream 5.0 Pro 单元测试
+npx -y bun test ~/.agents/skills/baoyu-image-gen/scripts/providers/seedream.test.ts
+
+# 2. 三处选题去重校验（--strict 命中重复返回退出码 2）
+python3 ~/.agents/skills/wechat-baoyu-pipeline/scripts/check_dedup.py \
+  --query "MiniMax M4" "你的候选选题"
+
+# 3. 豆包 Doubao-Seedream-5.0-pro 生成 2.35:1 封面并转存 cover.jpg
+npx -y bun ~/.agents/skills/baoyu-image-gen/scripts/main.ts \
+  --provider seedream --ar 2.35:1 \
+  --promptfiles prompts/01-cover.md \
+  --image cover_raw.png
+python3 ~/.agents/skills/wechat-baoyu-pipeline/scripts/finalize_images.py \
+  cover --input cover_raw.png --output cover.jpg
+
+# 4. 渲染 afterwork-ai 主题微信 HTML（自动无脚注、保留首节 H2）
+npx -y bun ~/.agents/skills/wechat-baoyu-pipeline/scripts/render_baoyu_wechat.ts \
+  clean.md --title "文章标题" --summary "文章摘要" --output wechat_ready.html
+
+# 5. Chrome 环境体检与推草稿箱安全预检（绝不真建草稿）
+npx -y bun ~/.agents/skills/baoyu-post-to-wechat/scripts/check-permissions.ts
+npx -y bun ~/.agents/skills/baoyu-post-to-wechat/scripts/wechat-article.ts \
+  --html wechat_ready.html --title "文章标题" --summary "文章摘要" --cover cover.jpg --dry-run
+```
+
+> 若 macOS 提示 `Accessibility (System Events)` 未授权，可在「系统设置 → 隐私与安全性 → 辅助功能」勾选当前终端应用。
+
+---
+
+## 相比上游 `baoyu-skills` 的 4 项定制增强
+
+1. **豆包 `5.0-pro` 与 `2.35:1` 适配**（`baoyu-image-gen/scripts/providers/seedream.ts`）：支持 `doubao-seedream-5-0-pro-*` 与方舟 `ep-*` 接入点，并自动将 `--ar 2.35:1` 映射为 `3008x1280`（避免默认 `"2K"` 输出 1:1 方图）。
+2. **`afterwork-ai` 主题与首节 `<h2>` 防误删**（`themes/afterwork-ai.css` + `md-to-wechat.ts` + `render_baoyu_wechat.ts`）：无 `#` 一级标题时不误删第一节 `<h2>`，并强制关闭文末外链引用与图注。
+3. **HTML 模式本地图片自动解析**（`wechat-article.ts`）：直接传入 `--html wechat_ready.html` 时也能自动解析相对路径 `<img src="images/...">` 并通过占位符上传。
+4. **`--dry-run` 预检保护**（`wechat-article.ts`）：可在不启动公众号编辑器、不触发 `#js_submit` 创建草稿的前提下完成全量元数据与配图存在性校验。
+
+---
+
+## 上传到你的 GitHub
+
+仓库已完成 `git init` 与脱敏核查，后续关联你的远程地址即可直接推送：
+
+```bash
+cd my-gzh-skills
+git remote add origin https://github.com/<你的用户名>/my-gzh-skills.git
+git branch -M main
+git push -u origin main
+```
+
+---
+
+## 致谢与许可
+
+- 本仓库采用 **MIT License** 开源（详见 [LICENSE](LICENSE)）。
+- 底层发文、封面、插图与生图模块改编自 [JimLiu/baoyu-skills](https://github.com/JimLiu/baoyu-skills)（MIT License，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。
+- 去 AI 味规则基于 `Humanizer-zh v3.0.0` 修订整理。

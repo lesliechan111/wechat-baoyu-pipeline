@@ -1,0 +1,28 @@
+# Local secrets & environment files
+.env
+.env.*
+!.env.example
+
+# Dependencies & caches
+node_modules/
+.mermaid-cache/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Runtime workspace & generated outputs
+workspace/
+articles/
+candidates/
+topics/
+chrome-profile/
+*.bak-*
+*.log
