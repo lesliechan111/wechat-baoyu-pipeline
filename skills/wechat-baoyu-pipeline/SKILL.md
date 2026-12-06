@@ -101,14 +101,15 @@ version: 1.0.0
 1. **标题与摘要**：
    - `titles.md`：10 个 `≤30` 字备选标题（禁用“震惊/王炸/杀疯了/炸裂”），标明 1 个首选。
    - `digest.md`：1 条 `≤54` 字摘要。
-2. **封面 (`cover.jpg`，`2.35:1`)**——按 `cover_strategy` 执行：
-   - `official-first`（默认）：优先查官方高清原图裁切复用：
+2. **封面 (`cover.jpg`，`2.35:1`)**——按 `cover_strategy` 与 `cover_ai_allowed` 严格执行：
+   - `official-first`（默认）：优先查官方高清原图或干净官方截图裁切复用：
      ```bash
      python3 "{baseDir}/scripts/finalize_images.py" \
        cover --input /path/to/official_raw.png --output "$ARTICLE_DIR/cover.jpg"
      ```
+   - `official-screenshot-only`：**只能用官方截图**——必须从一手官方发布页 / 官网 / 博客 / GitHub Release 截取干净真实画面（裁掉浏览器导航栏、弹窗、Cookie 横幅与广告）或使用官方发布页原图，再经 `finalize_images.py cover` 裁切为 `2.35:1` `cover.jpg`；**严禁调用 AI 生图**（即便 `max_ai_images_per_article > 0` 也不得降级调 `baoyu-image-gen`）。若因登录墙或防爬实在截不到清晰官方截图，须在「⏸ 停点 ②」如实说明并暂停等待用户手动提供截图或改选默认封面。
    - `default-cover-only`：直接复用 `~/.baoyu-skills/default-cover/` 默认封面，零 AI 费用。
-   - 当无合适官方图且 `max_ai_images_per_article > 0`（或 `cover_strategy: ai-always`）时，先将完整提示词写入 `$ARTICLE_DIR/prompts/01-cover-<slug>.md`（遵循 `ai_visual_style` 与 `ban_cyber_neon_cliche`），再按配置的 `image_model` 与 `image_quality` 调用 `baoyu-image-gen` 生图并转为 `cover.jpg`：
+   - 仅当 `cover_ai_allowed == true`（即 `cover_strategy` 为 `official-first` 且无合适官方图、或 `cover_strategy == ai-always`，且未超 `max_ai_images_per_article`）时，才将完整提示词写入 `$ARTICLE_DIR/prompts/01-cover-<slug>.md`（遵循 `ai_visual_style` 与 `ban_cyber_neon_cliche`），按配置的 `image_model` 与 `image_quality` 调用 `baoyu-image-gen` 生图并转为 `cover.jpg`：
      ```bash
      npx -y bun "{baseDir}/../baoyu-image-gen/scripts/main.ts" \
        --provider seedream --model "<image_model>" --quality "<image_quality>" --ar 2.35:1 \

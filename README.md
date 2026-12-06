@@ -102,7 +102,7 @@ IMAGE_QUALITY=normal                                  # normal(1K省钱档) | 2k
 
 # 2. 配图规则与成本控制
 IMAGE_MODE=budget-editorial                           # budget-editorial | official-only | hybrid-ai | full-ai | ask
-COVER_STRATEGY=official-first                         # official-first | ai-always | default-cover-only
+COVER_STRATEGY=official-first                         # official-first | official-screenshot-only | ai-always | default-cover-only
 BODY_DIAGRAM_STRATEGY=local-card                      # local-card(免费信息图) | ai-gen | official-screenshot-only
 MAX_AI_IMAGES_PER_ARTICLE=1                           # 单篇 AI 生图张数上限（0 = 零 AI 费用）
 AI_VISUAL_STYLE=editorial-photo                       # editorial-photo | minimal-flat | tech-dark | custom
@@ -128,6 +128,7 @@ WECHAT_DEFAULT_AUTHOR=你的署名
 | `SEEDREAM_IMAGE_MODEL` | `doubao-seedream-5-0-flash-260915` | `5-0-flash-260915`（极速省钱）/ `5-0-lite` / `5-0-pro-260628`（旗舰）/ `4-5-251128` / `ep-*` |
 | `IMAGE_QUALITY` | `normal` | `normal`（1K 微信适配：`1600x680` / `1408x792`）/ `2k`（`3008x1280` / `2560x1440`） |
 | `IMAGE_MODE` | `budget-editorial` | `budget-editorial`（官方图 + 免费卡片 + AI 最多 1 张）/ `official-only`（¥0）/ `hybrid-ai` / `full-ai` / `ask`（每次现问） |
+| `COVER_STRATEGY` | `official-first` | `official-first`（官方图优先，无则 AI 兜底）/ `official-screenshot-only`（只能用官方截图/原图，严禁 AI 生图）/ `ai-always` / `default-cover-only` |
 | `BODY_DIAGRAM_STRATEGY` | `local-card` | `local-card`（免费本地 `render_card.ts` 编辑风卡片）/ `ai-gen` / `official-screenshot-only` |
 | `MAX_AI_IMAGES_PER_ARTICLE` | `1` | 单篇 AI 生图张数硬上限（`0` = 完全禁用 AI 生图） |
 | `WECHAT_PUBLISH_METHOD` | `api` | `api`（官方草稿接口，需 IP 白名单）/ `browser`（本地 Chrome 免密钥） |

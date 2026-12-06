@@ -76,6 +76,15 @@ def main() -> int:
         if k in os.environ and os.environ[k] != "":
             merged[k] = os.environ[k]
 
+    image_mode = merged["IMAGE_MODE"]
+    cover_strategy = merged["COVER_STRATEGY"]
+    max_ai_images = to_int(merged["MAX_AI_IMAGES_PER_ARTICLE"], 1)
+    cover_ai_allowed = (
+        cover_strategy in ("official-first", "ai-always")
+        and image_mode != "official-only"
+        and max_ai_images > 0
+    )
+
     result = {
         "config_file": str(home_env),
         "config_exists": home_env.exists(),
@@ -83,10 +92,11 @@ def main() -> int:
             "model": merged["SEEDREAM_IMAGE_MODEL"],
             "base_url": merged["SEEDREAM_BASE_URL"],
             "quality": merged["IMAGE_QUALITY"],
-            "mode": merged["IMAGE_MODE"],
-            "cover_strategy": merged["COVER_STRATEGY"],
+            "mode": image_mode,
+            "cover_strategy": cover_strategy,
+            "cover_ai_allowed": cover_ai_allowed,
             "body_diagram_strategy": merged["BODY_DIAGRAM_STRATEGY"],
-            "max_ai_images_per_article": to_int(merged["MAX_AI_IMAGES_PER_ARTICLE"], 1),
+            "max_ai_images_per_article": max_ai_images,
             "visual_style": merged["AI_VISUAL_STYLE"],
             "custom_style_prompt": merged["AI_CUSTOM_STYLE_PROMPT"],
             "ban_cyber_neon_cliche": to_bool(merged["BAN_CYBER_NEON_CLICHE"]),
