@@ -20,9 +20,9 @@ Thumbs.db
 
 # Runtime workspace & generated outputs
 /workspace/
-articles/
-candidates/
-topics/
+/articles/
+/candidates/
+/topics/
 chrome-profile/
 *.bak-*
 *.log
