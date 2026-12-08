@@ -28,6 +28,7 @@ DEFAULTS = {
     "ZERO_NOISE_CAPTIONS": "true",
     "WECHAT_PUBLISH_METHOD": "api",
     "WECHAT_DEFAULT_COVER": "~/.baoyu-skills/default-cover",
+    "ARTICLE_WORD_COUNT": "2000-3500",
     "WECHAT_PIPELINE_WORKSPACE": "~/wechat-gzh-workspace",
     "WECHAT_DEFAULT_AUTHOR": "",
 }
@@ -63,6 +64,33 @@ def to_int(val: str, fallback: int) -> int:
         return fallback
 
 
+def parse_word_count(raw: str, default_min: int = 2000, default_max: int = 3500) -> tuple[str, int, int]:
+    cleaned = raw.strip().replace("～", "-").replace("~", "-").replace("–", "-").replace("—", "-")
+    if not cleaned:
+        return f"{default_min}-{default_max}", default_min, default_max
+    if "-" in cleaned:
+        parts = [p.strip() for p in cleaned.split("-", 1)]
+        try:
+            low, high = int(parts[0]), int(parts[1])
+            if low > 0 and high > 0:
+                if low > high:
+                    low, high = high, low
+                return f"{low}-{high}", low, high
+        except ValueError:
+            pass
+        return f"{default_min}-{default_max}", default_min, default_max
+    try:
+        target = int(cleaned)
+        if target > 0:
+            margin = max(100, int(round(target * 0.1 / 50.0) * 50))
+            low = max(200, target - margin)
+            high = target + margin
+            return f"{low}-{high}", low, high
+    except ValueError:
+        pass
+    return f"{default_min}-{default_max}", default_min, default_max
+
+
 def main() -> int:
     home_env = Path.home() / ".baoyu-skills" / ".env"
     cwd_env = Path.cwd() / ".baoyu-skills" / ".env"
@@ -84,10 +112,16 @@ def main() -> int:
         and image_mode != "official-only"
         and max_ai_images > 0
     )
+    word_count_range, min_words, max_words = parse_word_count(merged["ARTICLE_WORD_COUNT"])
 
     result = {
         "config_file": str(home_env),
         "config_exists": home_env.exists(),
+        "article": {
+            "word_count": word_count_range,
+            "min_words": min_words,
+            "max_words": max_words,
+        },
         "image": {
             "model": merged["SEEDREAM_IMAGE_MODEL"],
             "base_url": merged["SEEDREAM_BASE_URL"],

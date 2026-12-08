@@ -28,7 +28,7 @@ version: 1.0.0
   - `{baseDir}/scripts/finalize_images.py`：基于 macOS `sips` 将官方原图或豆包 PNG 封面精准裁切/转换为 `2.35:1` 的 `cover.jpg` 并核验尺寸
   - `{baseDir}/scripts/render_baoyu_wechat.ts`：调用 `baoyu-post-to-wechat` 内置 `baoyu-md` 引擎，自动同步 `{baseDir}/themes/afterwork-ai.css` 并按 `--no-cite`、保留首个 `<h2>`、零图注规范输出 `wechat_ready.html`
 - **统一配置入口（单文件）**：
-  - **`~/.baoyu-skills/.env`**（权限 `600`）：所有配置均集中在此一个文件中（含火山引擎 `ARK_API_KEY`、`SEEDREAM_IMAGE_MODEL` 默认 `doubao-seedream-5-0-flash-260915`、`IMAGE_QUALITY`、`IMAGE_MODE`、`COVER_STRATEGY`、`BODY_DIAGRAM_STRATEGY`、`MAX_AI_IMAGES_PER_ARTICLE`、`AI_VISUAL_STYLE`、微信 `WECHAT_PUBLISH_METHOD`、`WECHAT_APP_ID`、`WECHAT_APP_SECRET`、`WECHAT_DEFAULT_COVER`、`WECHAT_PIPELINE_WORKSPACE`、`WECHAT_DEFAULT_AUTHOR`）。
+  - **`~/.baoyu-skills/.env`**（权限 `600`）：所有配置均集中在此一个文件中（含火山引擎 `ARK_API_KEY`、`SEEDREAM_IMAGE_MODEL` 默认 `doubao-seedream-5-0-flash-260915`、`IMAGE_QUALITY`、`IMAGE_MODE`、`COVER_STRATEGY`、`BODY_DIAGRAM_STRATEGY`、`MAX_AI_IMAGES_PER_ARTICLE`、`AI_VISUAL_STYLE`、微信 `WECHAT_PUBLISH_METHOD`、`WECHAT_APP_ID`、`WECHAT_APP_SECRET`、`WECHAT_DEFAULT_COVER`、正文字数 `ARTICLE_WORD_COUNT`、`WECHAT_PIPELINE_WORKSPACE`、`WECHAT_DEFAULT_AUTHOR`）。
   - Agent 读取配置时**必须执行 `python3 "{baseDir}/scripts/read_config.py"`**，不得直接 `cat` 或 `read_file` 查看 `.env` 明文。
 
 ---
@@ -84,7 +84,8 @@ version: 1.0.0
 
 ### Step 4：撰写初稿 (`draft.md`)
 
-- 2000–3500 字，**不加 `#` 一级标题**（直接正文开头 + `##` 二级小标题），2–4 行短段落适配手机阅读。
+- **先运行 `python3 "{baseDir}/scripts/read_config.py"` 读取 `article.word_count`（`min_words`–`max_words`，默认 `2000–3500` 字）**，严格按配置的字数区间控制正文篇幅（按去空白、去图片引用行后的正文总字符数统计）。
+- **不加 `#` 一级标题**（直接正文开头 + `##` 二级小标题），2–4 行短段落适配手机阅读。
 - 开头直接给结论，结尾一句明确判断，不做空洞升华。
 - 所有数据必须可追溯回 `research.md`，查不到的保留 `【待核实：…】`。
 
@@ -93,7 +94,7 @@ version: 1.0.0
 - **必须重新读取 `{baseDir}/references/humanizer_rules.md` 全文（31 条）**，以独立编辑视角逐段重写清洗 `draft.md` → `clean.md`。
 - 重点剔除：铺垫开头、“不是 X 而是 Y”假对比、强凑三段式、空洞拔高、翻译腔、层叠「的」、「进行+动词」、伪口语空壳（折腾/盘一盘/捋一捋/说白了/这波稳了）、多余加粗、假互动结尾。
 - 中文全角标点、英文品牌大小写准确、中英括号间不加空格。
-- 清洗后逐段对照 `draft.md` 核对：**事实、数字、`【待核实：…】`、归因与限定词一个不能少、不能改、不能强化**。
+- 清洗后逐段对照 `draft.md` 核对：**事实、数字、`【待核实：…】`、归因与限定词一个不能少、不能改、不能强化**；同时核对字数落在 `article.min_words`–`article.max_words` 区间内（超出则压缩冗余例证，不足则补充已核实的一手细节，绝不注水）。
 
 ### Step 6：标题、摘要与配图（读取统一配置 `~/.baoyu-skills/.env` 按用户选择执行）
 

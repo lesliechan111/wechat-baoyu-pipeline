@@ -16,7 +16,7 @@
   - **本地 Chrome 浏览器模式（免密钥兜底）**：把 `~/.baoyu-skills/baoyu-post-to-wechat/EXTEND.md` 改为 `default_publish_method: browser` 即可免 API 密钥、免 IP 白名单推送。
 - **严谨写作与去 AI 味规范**：内置 `SOP.md`、`wechat_article_workflow.md` 与 31 条 `humanizer_rules.md`，严守事实红线（查不到标 `【待核实：…】`）与零杂讯红线（无图源小字、无文末引用链接）。
 - **两处真实硬停点**：大纲产出后停、终稿与封面产出后停，杜绝“假装暂停”。
-- **单文件统一配置（`~/.baoyu-skills/.env`）**：生图模型（默认 `doubao-seedream-5-0-flash-260915`，支持 `5-0-lite` / `5-0-pro-260628` / `4-5-251128` / `ep-*`）、画质档位（`normal` / `2k`）、配图策略（`budget-editorial` / `official-only` / `hybrid-ai` / `full-ai` / `ask`）、单篇 AI 张数上限、公众号推送模式（`api` / `browser`）与密钥全部收口在 `~/.baoyu-skills/.env` 一个文件内，附完整中文说明，改完立即生效。
+- **单文件统一配置（`~/.baoyu-skills/.env`）**：正文字数（`ARTICLE_WORD_COUNT`，默认 `2000-3500`）、生图模型（默认 `doubao-seedream-5-0-flash-260915`，支持 `5-0-lite` / `5-0-pro-260628` / `4-5-251128` / `ep-*`）、画质档位（`normal` / `2k`）、配图策略（`budget-editorial` / `official-only` / `hybrid-ai` / `full-ai` / `ask`）、单篇 AI 张数上限、公众号推送模式（`api` / `browser`）与密钥全部收口在 `~/.baoyu-skills/.env` 一个文件内，附完整中文说明，改完立即生效。
 - **兼顾成本与质感**：内置零成本本地 Chrome 编辑风信息图渲染器 `render_card.ts`（¥0）与 429 指数退避限流保护；Agent 通过 `read_config.py` 读取非密钥配置，绝不暴露密钥明文。
 - **开箱可验证**：内置三处去重脚本、豆包单元测试、以及 `wechat-article.ts --dry-run` 预检开关（演练不创建测试草稿）。
 
@@ -30,7 +30,7 @@ flowchart TD
     S1 --> P0["⏸ 停点 0: 输出 3 个候选，等人工选 1 题"]
     P0 --> S3["Step 3: 深度信源核实 research.md + 大纲 outline.md"]
     S3 --> P1["⏸ 停点 1: 核心观点与大纲确认"]
-    P1 --> S4["Step 4: 撰写初稿 draft.md (2000-3500 字, 无 H1)"]
+    P1 --> S4["Step 4: 撰写初稿 draft.md (按 ARTICLE_WORD_COUNT 控制字数, 无 H1)"]
     S4 --> S5["Step 5: 重读 31 条 humanizer_rules.md 清洗 -> clean.md"]
     S5 --> S6["Step 6: 10 标题 + 摘要 + 官方图优先 / 豆包 5.0 Pro 封面与插图"]
     S6 --> S7["Step 7: baoyu-md (afterwork-ai 主题, --no-cite) -> wechat_ready.html"]
@@ -116,7 +116,8 @@ WECHAT_APP_ID=你的公众号_AppID
 WECHAT_APP_SECRET=你的公众号_AppSecret
 WECHAT_DEFAULT_COVER=~/.baoyu-skills/default-cover
 
-# 4. 工作区与默认作者
+# 4. 写作字数、工作区与默认作者
+ARTICLE_WORD_COUNT=2000-3500                          # 正文字数（支持区间如 1200-1800 或单数字如 1500）
 WECHAT_PIPELINE_WORKSPACE=~/wechat-gzh-workspace
 WECHAT_DEFAULT_AUTHOR=你的署名
 ```
@@ -132,6 +133,7 @@ WECHAT_DEFAULT_AUTHOR=你的署名
 | `BODY_DIAGRAM_STRATEGY` | `local-card` | `local-card`（免费本地 `render_card.ts` 编辑风卡片）/ `ai-gen` / `official-screenshot-only` |
 | `MAX_AI_IMAGES_PER_ARTICLE` | `1` | 单篇 AI 生图张数硬上限（`0` = 完全禁用 AI 生图） |
 | `WECHAT_PUBLISH_METHOD` | `api` | `api`（官方草稿接口，需 IP 白名单）/ `browser`（本地 Chrome 免密钥） |
+| `ARTICLE_WORD_COUNT` | `2000-3500` | 正文字数控制：支持区间（如 `800-1200`、`1200-1800`、`3500-5000`）或单数字（如 `1500`，自动按 ±10% 区间控制） |
 
 > **安全提醒**：`~/.baoyu-skills/.env` 位于本机用户目录且权限为 `600`，绝不要提交到 GitHub；Agent 通过 `python3 ~/.agents/skills/wechat-baoyu-pipeline/scripts/read_config.py` 安全读取非密钥配置。
 
