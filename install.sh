@@ -185,13 +185,18 @@ fi
 
 # Optional workspace initialization
 if [[ -n "$WORKSPACE_DIR" ]]; then
-  mkdir -p "$WORKSPACE_DIR"/{articles,candidates,topics}
+  mkdir -p "$WORKSPACE_DIR"/{articles,candidates,topics,radar/weekly}
   if [[ ! -f "$WORKSPACE_DIR/topic_history.json" ]]; then
     cp "$REPO_DIR/templates/workspace/topic_history.json" "$WORKSPACE_DIR/topic_history.json"
   fi
   if [[ ! -f "$WORKSPACE_DIR/topics/backlog.md" ]]; then
     cp "$REPO_DIR/templates/workspace/topics/backlog.md" "$WORKSPACE_DIR/topics/backlog.md"
   fi
+  for radar_file in keyword_bank.json traffic_log.csv; do
+    if [[ ! -f "$WORKSPACE_DIR/radar/$radar_file" ]]; then
+      cp "$REPO_DIR/templates/radar/$radar_file" "$WORKSPACE_DIR/radar/$radar_file"
+    fi
+  done
   echo "[workspace] Ready at $WORKSPACE_DIR"
 fi
 
@@ -199,4 +204,4 @@ echo ""
 echo "Done! Next steps:"
 echo "  1. Fill your Volcengine Ark key in ~/.baoyu-skills/.env (ARK_API_KEY=...)"
 echo "  2. Run self-test: npx -y bun test \"${TARGET_DIRS[0]}/baoyu-image-gen/scripts/providers/seedream.test.ts\""
-echo "  3. Ask your Agent: \"用 wechat-baoyu-pipeline 只跑 Step 1-2，抓今天 AI 热点并出 3 个候选\""
+echo "  3. Ask your Agent: \"用 wechat-baoyu-pipeline 只跑 Step 1-2（TOPIC_MODE 默认 radar：流量优先选题雷达），出 3 个候选\""

@@ -1,7 +1,7 @@
 ---
 name: wechat-baoyu-pipeline
-description: 微信公众号 AI 内容生产流水线（宝玉 skills + 火山引擎豆包 Seedream 5.0 融合版）。涵盖每日 AI 热点抓取与三处查重、一手信源核实、两处硬停点（大纲与终稿）、31 条深度去 AI 味、可配置生图模型（默认 doubao-seedream-5-0-flash-260915）与配图策略（官方图优先 / 免费本地编辑风信息图 / AI 补位）、afterwork-ai 排版及双模式推草稿箱（绝不自动发表）。适配 Antigravity、Claude Code、Codex、Cursor、OpenClaw 及接入 DeepSeek/Muse 等模型的本地 Agent。
-version: 1.0.0
+description: 微信公众号 AI 内容生产流水线（宝玉 skills + 火山引擎豆包 Seedream 5.0 融合版）。涵盖选题（默认流量优先的选题雷达：搜一搜 > 公域推荐 > AI 热点 > 实操长文，含长尾词库、评分卡与发布后流量复盘；也可切回纯热点模式）与三处查重、一手信源核实、两处硬停点（大纲与终稿）、31 条深度去 AI 味、可配置生图模型（默认 doubao-seedream-5-0-flash-260915）与配图策略（官方图优先 / 免费本地编辑风信息图 / AI 补位）、afterwork-ai 排版及双模式推草稿箱（绝不自动发表）。适配 Antigravity、Claude Code、Codex、Cursor、OpenClaw 及接入 DeepSeek/Muse 等模型的本地 Agent。
+version: 1.1.0
 ---
 
 # 微信公众号 AI 内容生产流水线 (`wechat-baoyu-pipeline`)
@@ -15,13 +15,16 @@ version: 1.0.0
   - `topic_history.json`：已交付与候选选题去重主库
   - `topics/backlog.md` 与 `topics/YYYY-MM-DD.md`：备选池与往日选题记录
   - `candidates/YYYY-MM-DD.md`：每日 3 个候选选题输出
+  - `radar/`：选题雷达数据（`keyword_bank.json` 搜一搜长尾词库、`traffic_log.csv` 发布后流量记录、`weekly/` 周排期；仅 `TOPIC_MODE=radar` 使用）
   - `articles/YYYY-MM-DD-<slug>/`：单篇完整产物目录（`research.md`、`outline.md`、`draft.md`、`clean.md`、`titles.md`、`digest.md`、`cover.jpg`、`images/`、`wechat_ready.html`）
 - **默认作者**：读取 `~/.baoyu-skills/.env` 的 `WECHAT_DEFAULT_AUTHOR`（或命令行 `--author`）。
 - **内置规范（先读再动笔）**：
   - `{baseDir}/references/SOP.md`
   - `{baseDir}/references/wechat_article_workflow.md`
   - `{baseDir}/references/humanizer_rules.md`（Step 5 必须重新通读 31 条，严禁凭印象清洗）
+  - `{baseDir}/references/topic-radar/radar.md`（`topic.mode == "radar"` 时，Step 1–2 与流量复盘必须先读；同目录 `scoring.md`、`positioning.md`、`query_patterns.md`、`seed_keywords.json`）
 - **内置脚本**：
+  - `{baseDir}/scripts/radar_report.py`：选题雷达流量复盘（对比 `radar` / `legacy` 两种选题模式的公域流量与评分卡预测力）
   - `{baseDir}/scripts/read_config.py`：**安全配置读取器**（从统一配置文件 `~/.baoyu-skills/.env` 读取全部模型、画质、配图策略与发布方式，以 JSON 返回且绝不输出任何密钥明文）
   - `{baseDir}/scripts/check_dedup.py`：三处选题去重校验（`topic_history.json` + `topics/backlog.md` + `topics/YYYY-MM-DD.md`）
   - `{baseDir}/scripts/render_card.ts`：零成本本地 2x Retina 编辑风信息图渲染器（调用本机 Chrome Headless，支持 `flow` / `compare` / `grid` / `metrics` JSON 或自定义 HTML，用于流程图/对比图/数据卡片）
@@ -60,7 +63,14 @@ version: 1.0.0
 
 ## 8 步标准流程
 
-### Step 1–2：抓热点与三处查重（每日定时运行到此即停）
+### Step 1–2：选题与三处查重（每日定时运行到此即停）
+
+**先运行 `python3 "{baseDir}/scripts/read_config.py"`，按 `topic.mode` 分流：**
+
+- **`radar`（默认）**：完整读取并执行 `{baseDir}/references/topic-radar/radar.md` 的「模式 A：每日选题」，评分权重依 `topic.account_stage`。三路收集（搜索 / 热点 / 推荐）→ 叠加改造 → `check_dedup.py` 查重 → 评分 → Top 3 选题卡写入 `candidates/YYYY-MM-DD.md` → ⏸ 停点 0。用户还可用“采集下拉词 / 周排期 / 复盘流量”触发 radar.md 的模式 D / B / C，这三者都不属于 8 步主流程。
+- **`hot`**：执行下面原有的热点流程。
+
+**`hot` 模式流程：**
 
 1. 联网抓取过去 24–48 小时一手信源（官方博客、GitHub Trending、Hacker News、核心科技媒体）。
 2. 对每个候选执行确定性查重：
@@ -75,7 +85,8 @@ version: 1.0.0
 
 用户挑定 1 个后，把另外 2 个记入 `topic_history.json`（状态 `candidate`），创建 `$WORKSPACE/articles/YYYY-MM-DD-<slug>/`：
 1. 逐项核实发布时间、版本号、价格、关键指标与一手链接，写入 `research.md`；查不到的明确标 `【待核实：…】`。
-2. 按选定的文章类型撰写 `outline.md`（一句话核心论点 + 2–3 个切入角度 + 3–4 个小标题骨架）：
+2. 按选定的文章类型撰写 `outline.md`（一句话核心论点 + 2–3 个切入角度 + 3–4 个小标题骨架；`radar` 模式下另附选题卡里的「SEO 要点」，包含目标搜索词与长尾词）：
+   - `radar` 模式下，选题卡中带“待核实”的事实与“待验证”的搜索词，须在 `research.md` 中逐项核实或保留 `【待核实：…】`。
    - **热点解读**：发生了什么 → 为什么重要 → 对普通人/从业者的真实影响 → 明确判断与建议
    - **使用教程**：适合谁/解决什么痛点 → 准备工作 → 可执行分步操作 → 常见坑 → 进阶用法
    - **工具测评**：一句话结论 → 定位与边界 → 2–3 个真实场景分析/实测 → 优缺点与同类对比 → 适用人群与价格
@@ -100,8 +111,8 @@ version: 1.0.0
 
 0. **读取配置**：先运行 `python3 "{baseDir}/scripts/read_config.py"` 获取非密钥配置；若 `image.mode == "ask"`，先向用户确认本次使用的**模型**（默认 `doubao-seedream-5-0-flash-260915`，可选 `5-0-lite` / `5-0-pro-260628` / `4-5-251128` / `ep-*`）与**配图模式**（`budget-editorial` / `official-only` / `hybrid-ai` / `full-ai`）。
 1. **标题与摘要**：
-   - `titles.md`：10 个 `≤30` 字备选标题（禁用“震惊/王炸/杀疯了/炸裂”），标明 1 个首选。
-   - `digest.md`：1 条 `≤54` 字摘要。
+   - `titles.md`：10 个 `≤30` 字备选标题（禁用“震惊/王炸/杀疯了/炸裂”），标明 1 个首选。`radar` 模式下：标题须克制但带关键词，选题卡的目标搜索词放在前 10 个字，沿用用户实际搜索的说法（如搜“国内能用吗”就写“国内能用吗”）；至少一半备选标题含目标搜索词。
+   - `digest.md`：1 条 `≤54` 字摘要；`radar` 模式下再出现一次目标搜索词。
 2. **封面 (`cover.jpg`，`2.35:1`)**——按 `cover_strategy` 与 `cover_ai_allowed` 严格执行：
    - `official-first`（默认）：优先查官方高清原图或干净官方截图裁切复用：
      ```bash
@@ -140,7 +151,7 @@ version: 1.0.0
      --summary "<摘要>" \
      --output "$ARTICLE_DIR/wechat_ready.html"
    ```
-2. 将当前文章写入 `$WORKSPACE/topic_history.json`（状态 `delivered`）。
+2. 将当前文章写入 `$WORKSPACE/topic_history.json`（状态 `delivered`）；`radar` 模式下加字段 `"origin": "radar"`，`hot` 模式加 `"origin": "legacy"`，供流量复盘分组。
 3. **⏸ 必停确认点 ②**：交付首选及 9 个备选标题、摘要、`clean.md`、`wechat_ready.html`、`cover.jpg`、`images/` 及待核实清单，**停住等待用户拍板最终标题、封面和是否推草稿箱**。
 
 ### Step 8：自动推送到公众号草稿箱（仅用户明确同意后执行）
@@ -175,3 +186,4 @@ version: 1.0.0
   # 用户明确同意后去掉 --dry-run 执行
   ```
 - 完成后提醒用户：**手机端预览排版，发表前务必勾选「AI 生成内容声明」**。
+- `radar` 模式下，同时提醒用户发布后第 3 / 7 / 30 天把后台“流量来源分布”截图发来，用于 radar.md 模式 C 复盘。

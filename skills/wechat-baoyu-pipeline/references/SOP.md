@@ -24,6 +24,8 @@
 
 ---
 
+> **选题模式**：`TOPIC_MODE=radar`（默认）时，Step 1–2 改按 `references/topic-radar/radar.md` 执行（流量优先：搜一搜 > 公域推荐 > AI 热点 > 实操长文）；`TOPIC_MODE=hot` 时按下面原流程。
+
 ## Step 1 [抓热点]
 
 - 确认文章类型：**热点解读 / 使用教程 / 工具测评 / 个人观点**（每篇只定一种）。

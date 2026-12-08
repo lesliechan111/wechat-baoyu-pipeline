@@ -40,6 +40,18 @@ flowchart TD
 
 ---
 
+## 选题雷达（流量优先选题，v1.1 新增）
+
+`TOPIC_MODE=radar`（默认）时，Step 1–2 由「流量选题雷达」接管：**先判断一篇文章的流量从哪来，再决定写什么**，优先级为 **搜一搜 > 公域推荐 > AI 热点 > 实操长文**。`TOPIC_MODE=hot` 则回到原来的热点优先流程。Step 3–8 完全不变。
+
+- **评分卡**：搜索需求 / 竞争缺口 / 推荐潜力 / 时效 / 差异化 / 账号匹配 六项加权，<70 分淘汰；`TOPIC_ACCOUNT_STAGE=new`（零粉新号）与 `growth` 两套权重，见 `references/topic-radar/scoring.md`。
+- **搜一搜长尾词库**：微信搜一搜没有公开接口，也不绕过反爬，所以由你在手机上输入种子词、把下拉联想截图交给 Agent，沉淀进 `$WORKSPACE/radar/keyword_bank.json`。
+- **四种用法**（见 `references/topic-radar/radar.md`）：每日选题卡（停点 0）、周排期、发布后流量复盘、下拉词采集。
+- **新旧对比**：`traffic_log.csv` 的 `origin` 区分 `radar` / `legacy`，运行 `python3 skills/wechat-baoyu-pipeline/scripts/radar_report.py $WORKSPACE/radar/traffic_log.csv` 对比两种选题方式的搜一搜 / 推荐流量与公域占比。
+- **触发口令**：`雷达选题`、`采集下拉词`、`周排期`、`复盘流量`。
+
+---
+
 ## 仓库目录结构
 
 ```text
@@ -51,13 +63,15 @@ wechat-baoyu-pipeline/
 ├── LICENSE / THIRD_PARTY_NOTICES.md             # MIT 许可与上游开源致谢
 ├── templates/
 │   ├── baoyu-skills/                            # 各底座技能 EXTEND.md 默认偏好模板
+│   ├── radar/                                   # 选题雷达数据模板（keyword_bank.json / traffic_log.csv）
 │   └── workspace/                               # 干净工作区模板（topic_history.json / backlog.md）
 └── skills/
     ├── wechat-baoyu-pipeline/                   # ★ 主控技能（含 SOP / 31 条去 AI 味 / 主题 / 脚本）
     │   ├── SKILL.md
     │   ├── references/                          # SOP.md / humanizer_rules.md / wechat_article_workflow.md
+    │   │   └── topic-radar/                     # 选题雷达：radar.md / scoring.md / positioning.md / query_patterns.md / seed_keywords.json
     │   ├── themes/afterwork-ai.css              # 微信排版样式主题
-    │   └── scripts/                             # read_config.py / check_dedup.py / render_card.ts / finalize_images.py / render_baoyu_wechat.ts
+    │   └── scripts/                             # read_config.py / check_dedup.py / radar_report.py / render_card.ts / finalize_images.py / render_baoyu_wechat.ts
     ├── baoyu-post-to-wechat/                    # 排版引擎 + 官方 API / 本地 Chrome 双模式推草稿箱
     ├── baoyu-cover-image/                       # 2.35:1 封面生成规范
     ├── baoyu-article-illustrator/               # 正文配图补位规范
@@ -154,7 +168,7 @@ WECHAT_DEFAULT_AUTHOR=你的署名
 ### 推荐的三段式触发口令（换任意大模型都稳不跑飞）
 
 1. **每日选题（停点 0）**：
-   > 用 `wechat-baoyu-pipeline` 只执行 Step 1–2：抓过去 24–48 小时 AI 热点，跑 `check_dedup.py` 查重后输出 3 个候选存入 `candidates/YYYY-MM-DD.md` 就停。
+   > 用 `wechat-baoyu-pipeline` 只执行 Step 1–2：按 `TOPIC_MODE` 选题（`radar` 为流量优先选题雷达，`hot` 为抓过去 24–48 小时 AI 热点），跑 `check_dedup.py` 查重后输出 3 个候选存入 `candidates/YYYY-MM-DD.md` 就停。
 2. **调研与大纲（停点 ①）**：
    > 选第 2 个选题，只执行 Step 3 写出 `research.md` 和 `outline.md`，停下来等我确认大纲。
 3. **正文、去 AI 味、配图与排版（停点 ②）**：

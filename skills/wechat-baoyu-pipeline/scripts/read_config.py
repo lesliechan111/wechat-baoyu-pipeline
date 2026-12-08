@@ -29,6 +29,8 @@ DEFAULTS = {
     "WECHAT_PUBLISH_METHOD": "api",
     "WECHAT_DEFAULT_COVER": "~/.baoyu-skills/default-cover",
     "ARTICLE_WORD_COUNT": "2000-3500",
+    "TOPIC_MODE": "radar",
+    "TOPIC_ACCOUNT_STAGE": "new",
     "WECHAT_PIPELINE_WORKSPACE": "~/wechat-gzh-workspace",
     "WECHAT_DEFAULT_AUTHOR": "",
 }
@@ -113,6 +115,12 @@ def main() -> int:
         and max_ai_images > 0
     )
     word_count_range, min_words, max_words = parse_word_count(merged["ARTICLE_WORD_COUNT"])
+    topic_mode = merged["TOPIC_MODE"].strip().lower()
+    if topic_mode not in ("radar", "hot"):
+        topic_mode = "radar"
+    account_stage = merged["TOPIC_ACCOUNT_STAGE"].strip().lower()
+    if account_stage not in ("new", "growth"):
+        account_stage = "new"
 
     result = {
         "config_file": str(home_env),
@@ -121,6 +129,10 @@ def main() -> int:
             "word_count": word_count_range,
             "min_words": min_words,
             "max_words": max_words,
+        },
+        "topic": {
+            "mode": topic_mode,
+            "account_stage": account_stage,
         },
         "image": {
             "model": merged["SEEDREAM_IMAGE_MODEL"],

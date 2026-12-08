@@ -19,7 +19,7 @@ Thumbs.db
 .idea/
 
 # Runtime workspace & generated outputs
-workspace/
+/workspace/
 articles/
 candidates/
 topics/
